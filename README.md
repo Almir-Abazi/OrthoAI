@@ -9,7 +9,7 @@ preliminary report.
 
 ## Status
 
-Phases 1-4 of 10, dataset, split, classifier and quantified Grad-CAM are implemented. **No real training run yet**, so no metrics are reported.
+Phases 1-5 of 10, dataset, split, classifier, quantified Grad-CAM, calibration and the review state are implemented. **No real training run yet**, so no metrics are reported.
 
 **Dataset:** FracAtlas, 4,083 X-rays, 719 fractured / 3,364 non-fractured (1:4.7), 924 annotated bounding boxes with segmentation masks.
 
@@ -91,6 +91,45 @@ python ml/src/eval_gradcam.py --checkpoint ml/models/best.pt  # JSON + example g
 
 The localisation metrics are verified on synthetic heatmaps whose answer is known by hand
 (`--self-test`), so a broken metric cannot be mistaken for a bad model.
+
+## Confidence and the review state
+
+A probability straight out of the sigmoid is not a probability: the classifier is trained with
+`pos_weight = 4.67`, which deliberately pushes its logits up, so its scores are both overconfident
+and shifted. Two post-hoc fixes are fitted on **validation** and compared there:
+
+- **Temperature scaling**: one scalar, `p = sigmoid(z / T)`. It can stretch or squash the scores
+  but cannot move them, so it cannot undo the `pos_weight` shift.
+- **Platt scaling**: two parameters, `p = sigmoid(a·z + b)`. The bias `b` is exactly the missing
+  degree of freedom.
+
+Whichever has the lower NLL **on validation** is the one used; both stay monotone, so AUC is
+unchanged by either. Quality is reported as ECE, NLL and Brier score, with a reliability diagram.
+
+On top of the calibrated probability sit two thresholds: below `lo` the case is reported as no
+fracture, above `hi` as fracture, and in between the app declines to decide and marks the case
+**needs doctor review**. The band is the narrowest one that reaches a target accuracy on
+validation, so coverage stays as high as the target allows. The honest number here is not accuracy
+on its own but the pair (how many cases the model decides, how often it is right on those), plus
+the fractures it still confidently misses.
+
+Two guards keep the band honest, both learned the hard way. The search covers about 5,000
+candidate bands, so without a **minimum coverage** it reliably finds a tiny confident corner,
+five images, all correct, "100% accuracy", which is noise wearing a result's clothes. And when
+no band reaches the target, the band **decides nothing and defers everything**: the tempting
+fallback of keeping the most accurate band would, on an uninformative model, mean calling every
+case healthy, which scores 83% on this class balance while hiding every fracture.
+
+Expect the band to look slightly worse on test than on val anyway. Choosing one band out of
+thousands on 617 validation images is a selection, and selections are optimistic.
+
+```bash
+python ml/src/calibrate.py --self-test                          # the maths, on synthetic cases
+python ml/src/calibrate.py --checkpoint ml/models/best.pt       # writes ml/models/calibration.json
+```
+
+`ml/models/calibration.json` holds `a`, `b` and the two thresholds, the only thing the API needs
+to turn a logit into a decision.
 
 ## Results
 

@@ -1,5 +1,3 @@
-# --- Local working brief (contains personal context; kept out of the repo) ---
-
 # --- Secrets / env ---
 .env
 *.env
