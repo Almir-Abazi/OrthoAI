@@ -13,7 +13,9 @@ Phase 1 of 10, repository scaffold and dataset inspection done.
 
 **Dataset:** FracAtlas, 4,083 X-rays, 719 fractured / 3,364 non-fractured (1:4.7), 924 annotated bounding boxes with segmentation masks.
 
-**Known limitation:** FracAtlas carries no patient identifiers, so the train/val/test split is image-level, not patient-level. Cross-dataset validation on MURA (Phase 9) is what tests generalization here.
+**Split:** 70/15/15 stratified on class and body part (train 2,858 / val 617 / test 608), built from `dataset.csv` and reproducible from `data/splits/`.
+
+**Known limitation:** FracAtlas carries no patient identifiers, so the split is image-level, not patient-level, the same patient may appear in several splits. What the split does guarantee is that byte-identical images never straddle train and test: 12 such duplicate groups (27 images) exist in the dataset and are kept together. Cross-dataset validation on MURA (Phase 9) is what tests generalization here.
 
 ## What this project focuses on
 

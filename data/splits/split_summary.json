@@ -1,0 +1,55 @@
+{
+  "seed": 42,
+  "ratios": [
+    0.7,
+    0.15,
+    0.15
+  ],
+  "splits": {
+    "train": {
+      "images": 2858,
+      "groups": 2847,
+      "fractured": 504,
+      "non_fractured": 2354,
+      "fracture_rate": 0.1763,
+      "boxes": 653,
+      "body_parts": {
+        "leg": 1488,
+        "hand": 896,
+        "multiple": 278,
+        "shoulder": 71,
+        "hip": 125
+      }
+    },
+    "val": {
+      "images": 617,
+      "groups": 613,
+      "fractured": 109,
+      "non_fractured": 508,
+      "fracture_rate": 0.1767,
+      "boxes": 138,
+      "body_parts": {
+        "hand": 195,
+        "leg": 319,
+        "multiple": 60,
+        "shoulder": 16,
+        "hip": 27
+      }
+    },
+    "test": {
+      "images": 608,
+      "groups": 608,
+      "fractured": 106,
+      "non_fractured": 502,
+      "fracture_rate": 0.1743,
+      "boxes": 133,
+      "body_parts": {
+        "leg": 317,
+        "hand": 190,
+        "multiple": 60,
+        "shoulder": 14,
+        "hip": 27
+      }
+    }
+  }
+}
