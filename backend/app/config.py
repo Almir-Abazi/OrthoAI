@@ -1,0 +1,52 @@
+from __future__ import annotations
+
+import os
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def _env(name: str, default: str) -> str:
+    return os.environ.get(name, default)
+
+
+def _path(name: str, default: str) -> Path:
+    raw = Path(_env(name, default))
+    return raw if raw.is_absolute() else (ROOT / raw)
+
+
+def database_url() -> str:
+    explicit = os.environ.get("DATABASE_URL")
+    if explicit:
+        return explicit
+    user = _env("POSTGRES_USER", "orthoai")
+    password = _env("POSTGRES_PASSWORD", "orthoai")
+    host = _env("POSTGRES_HOST", "localhost")
+    port = _env("POSTGRES_PORT", "5432")
+    name = _env("POSTGRES_DB", "orthoai")
+    return f"postgresql+psycopg://{user}:{password}@{host}:{port}/{name}"
+
+
+DATABASE_URL = database_url()
+
+MODEL_PATH = _path("MODEL_PATH", "ml/models/best.pt")
+CALIBRATION_PATH = _path("CALIBRATION_PATH", "ml/models/calibration.json")
+UPLOAD_DIR = _path("UPLOAD_DIR", "data/uploads")
+
+MAX_UPLOAD_MB = int(_env("MAX_UPLOAD_MB", "10"))
+MAX_UPLOAD_BYTES = MAX_UPLOAD_MB * 1024 * 1024
+ALLOWED_EXTENSIONS = {
+    e.strip().lower().lstrip(".")
+    for e in _env("ALLOWED_EXTENSIONS", "jpg,jpeg,png").split(",")
+    if e.strip()
+}
+
+TORCH_NUM_THREADS = int(_env("TORCH_NUM_THREADS", "2"))
+
+CORS_ORIGINS = [o.strip() for o in _env(
+    "CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173").split(",") if o.strip()]
+
+DISCLAIMER = (
+    "Research prototype for decision support. This output is not a medical "
+    "diagnosis and must be reviewed by a qualified health professional."
+)

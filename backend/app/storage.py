@@ -1,0 +1,98 @@
+from __future__ import annotations
+
+import hashlib
+import io
+import uuid
+from pathlib import Path
+
+from PIL import Image, UnidentifiedImageError
+
+from . import config
+
+_FORMAT_FOR_EXT = {"jpg": "JPEG", "jpeg": "JPEG", "png": "PNG"}
+
+
+class UploadRejected(ValueError):
+    pass
+
+
+def allowed_formats() -> set[str]:
+    return {_FORMAT_FOR_EXT[e] for e in config.ALLOWED_EXTENSIONS if e in _FORMAT_FOR_EXT}
+
+
+def check_declared_size(content_length: str | None) -> None:
+    if not content_length:
+        return
+    try:
+        declared = int(content_length)
+    except ValueError:
+        return
+    if declared > config.MAX_UPLOAD_BYTES:
+        raise UploadRejected(
+            f"File is larger than the {config.MAX_UPLOAD_MB} MB limit "
+            f"({declared / (1024 * 1024):.1f} MB declared).")
+
+
+def check_extension(filename: str) -> str:
+    ext = Path(filename or "").suffix.lower().lstrip(".")
+    if not ext:
+        raise UploadRejected("The file has no extension, so its type cannot be checked.")
+    if ext not in config.ALLOWED_EXTENSIONS:
+        allowed = ", ".join(sorted(config.ALLOWED_EXTENSIONS))
+        raise UploadRejected(f"Extension '.{ext}' is not accepted. Allowed: {allowed}.")
+    return ext
+
+
+def read_limited(stream, limit: int = config.MAX_UPLOAD_BYTES, chunk: int = 1 << 20) -> bytes:
+    buf = io.BytesIO()
+    read = 0
+    while True:
+        block = stream.read(chunk)
+        if not block:
+            break
+        read += len(block)
+        if read > limit:
+            raise UploadRejected(
+                f"File is larger than the {config.MAX_UPLOAD_MB} MB limit.")
+        buf.write(block)
+    if read == 0:
+        raise UploadRejected("The file is empty.")
+    return buf.getvalue()
+
+
+def decode_image(data: bytes) -> tuple[Image.Image, str, int, int]:
+    try:
+        with Image.open(io.BytesIO(data)) as probe:
+            probe.verify()
+            fmt = (probe.format or "").upper()
+    except (UnidentifiedImageError, OSError, ValueError) as exc:
+        raise UploadRejected(
+            "The file is not a readable image, whatever its extension says."
+        ) from exc
+
+    if fmt not in allowed_formats():
+        allowed = ", ".join(sorted(allowed_formats()))
+        raise UploadRejected(f"The file decodes as {fmt or 'an unknown format'}, "
+                             f"not as one of: {allowed}.")
+
+    with Image.open(io.BytesIO(data)) as im:
+        image = im.convert("RGB")
+        width, height = im.size
+    return image, fmt, width, height
+
+
+def store(data: bytes, ext: str) -> str:
+    config.UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+    stored = f"{uuid.uuid4()}.{ext}"
+    (config.UPLOAD_DIR / stored).write_bytes(data)
+    return stored
+
+
+def store_bytes(data: bytes, name: str) -> str:
+    config.UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+    (config.UPLOAD_DIR / name).write_bytes(data)
+    return name
+
+
+def sha256(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()

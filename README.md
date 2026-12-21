@@ -9,7 +9,7 @@ preliminary report.
 
 ## Status
 
-Phases 1-5 of 10, dataset, split, classifier, quantified Grad-CAM, calibration and the review state are implemented. **No real training run yet**, so no metrics are reported.
+Phases 1-6 of 10, dataset, split, classifier, quantified Grad-CAM, calibration with a review state, and the FastAPI + PostgreSQL backend.
 
 **Dataset:** FracAtlas, 4,083 X-rays, 719 fractured / 3,364 non-fractured (1:4.7), 924 annotated bounding boxes with segmentation masks.
 
@@ -35,7 +35,7 @@ PyTorch (DenseNet121, YOLO) · Grad-CAM · MLflow · FastAPI · PostgreSQL · Vu
 ```
 ml/            training, evaluation, Grad-CAM, YOLO (notebooks + src)
 ml/models/     model weights, not committed
-backend/       FastAPI application
+backend/       FastAPI application (app/ + smoke_test.py)
 frontend/      Vue application
 data/          datasets, not committed (only data/splits/*.csv is)
 ```
@@ -59,9 +59,11 @@ python ml/src/train.py --epochs 20 --freeze-epochs 3 --size 384 --batch-size 16
 python ml/src/evaluate.py --checkpoint ml/models/best.pt
 ```
 
-Training needs a GPU. `ml/notebooks/colab_train.ipynb` runs the same scripts on Colab,
-downloads the dataset itself and checkpoints to Google Drive after every epoch, so an
-interrupted session resumes with `--resume`. Inference runs on CPU.
+`ml/notebooks/colab_train.ipynb` runs the same scripts on Colab, downloads the dataset
+itself and checkpoints to Google Drive after every epoch, so an interrupted session resumes
+with `--resume`. A GPU is the comfortable option, not a requirement: the run reported below
+was trained on a 22-core CPU at 320px, where a fine-tuning epoch takes about 13 minutes.
+Inference runs on CPU in well under a second.
 
 DenseNet121 (ImageNet weights), single logit, `BCEWithLogitsLoss` with `pos_weight = 4.67`
 to counter the 1:4.7 class imbalance. Stage 1 trains the classifier head with the backbone
@@ -130,6 +132,71 @@ python ml/src/calibrate.py --checkpoint ml/models/best.pt       # writes ml/mode
 
 `ml/models/calibration.json` holds `a`, `b` and the two thresholds, the only thing the API needs
 to turn a logit into a decision.
+
+## API (FastAPI + PostgreSQL)
+
+```bash
+.venv/Scripts/pip install -r backend/requirements.txt
+.venv/Scripts/python backend/smoke_test.py --checkpoint ml/models/best.pt   # end-to-end check
+uvicorn app.main:app --app-dir backend --reload                             # http://localhost:8000/docs
+```
+
+| Method | Path | What it does |
+|---|---|---|
+| `POST` | `/upload` | Validates and stores one X-ray, returns an `upload_id` |
+| `POST` | `/analyze` | Runs the classifier on a stored upload, records the decision |
+| `GET` | `/history` | Past analyses, newest first, paginated, filterable by review state |
+| `POST` | `/feedback` | A doctor's `correct` / `wrong` on one analysis |
+| `GET` | `/analyses/{id}` | One analysis with its feedback |
+| `GET` | `/analyses/{id}/gradcam` | The Grad-CAM overlay as a PNG |
+| `GET` | `/analyses/{id}/image` | The original X-ray |
+| `GET` | `/health` | Database and model state, and the live review band |
+
+Upload and analyse are two calls on purpose: validating bytes is cheap, a CPU forward
+pass plus Grad-CAM is not, and the same X-ray can be re-analysed with a retrained model
+without being uploaded again.
+
+**Upload validation.** The extension must be allowed; the type is decided by *decoding the
+bytes*, not by trusting the extension or the `Content-Type` header, an executable renamed
+`.jpg` passes the first check and fails this one. Size is checked twice: the declared
+`Content-Length` is refused before the body is touched, and the read itself still stops at
+the limit, because a chunked upload declares no length and a declared one can lie. Neither
+check undoes the fact that the ASGI server has already received the bytes; what they
+guarantee is that the process never *holds* more than the limit. The client's filename is
+kept for display only, on disk every file is a UUID, so `../../etc/passwd` has nowhere to
+go, and identical bytes uploaded twice come back with `duplicate_of` pointing at the
+earlier upload.
+
+**The model is loaded once**, in the app's lifespan handler, not per request. A missing
+checkpoint does not stop the app: `/analyze` returns 503 and `/health` reports
+`degraded`, while history and feedback keep working.
+
+**Three tables**, because they change for different reasons. `uploads` is the file.
+`analyses` is what one model said about one upload, it stores the raw logit as well as
+the calibrated probability, plus the review band it was judged against, so an old row
+stays interpretable after the thresholds change. `feedback` is what a doctor said about an
+analysis: appended, never overwriting the model's own verdict, since comparing the two
+later is the entire point of the loop.
+
+`/analyze` returns one of three verdicts, not two. It applies
+`p = sigmoid(a·logit + b)` from `ml/models/calibration.json` and compares `p` with the
+review band from the same file: below `lo` no fracture, above `hi` fracture, in between
+**needs doctor review**. While that file carries a band of `(0.0, 1.0)`, which is what
+`calibrate.py` writes when no band reached its accuracy target, every case is deferred by
+design. Each response also carries the disclaimer and a `provisional_model` flag, so a
+smoke-test checkpoint can never be presented as a result.
+
+### Running it with Docker
+
+```bash
+cp .env.example .env        # then set POSTGRES_PASSWORD
+docker compose up --build   # api on :8000, postgres on :5432
+```
+
+`ml/models` is mounted read-only rather than copied into the image, the weights are not in
+the repository, so the container uses whatever checkpoint is on the host. torch is
+installed from the CPU wheel index; the default PyPI wheel pulls about 2 GB of CUDA
+libraries the image can never use. The frontend joins this file in Phase 7.
 
 ## Results
 

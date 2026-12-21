@@ -1,0 +1,211 @@
+from __future__ import annotations
+
+import argparse
+import io
+import os
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+failures: list[str] = []
+skipped: list[str] = []
+
+
+def check(name: str, ok: bool, detail: str = "") -> bool:
+    print(f"  [{'ok  ' if ok else 'FAIL'}] {name}{('  - ' + detail) if detail else ''}")
+    if not ok:
+        failures.append(name)
+    return ok
+
+
+def skip(name: str, why: str) -> None:
+    print(f"  [skip] {name}  - {why}")
+    skipped.append(name)
+
+
+def png_bytes(size=(64, 64), colour=(120, 120, 120)) -> bytes:
+    from PIL import Image
+    buf = io.BytesIO()
+    Image.new("RGB", size, colour).save(buf, format="PNG")
+    return buf.getvalue()
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--checkpoint", default=None,
+                    help="weights to load; without it /analyze is skipped")
+    ap.add_argument("--image", default=None, help="a real X-ray to analyse")
+    args = ap.parse_args()
+
+    tmp = Path(tempfile.mkdtemp(prefix="orthoai-smoke-"))
+    os.environ["DATABASE_URL"] = f"sqlite:///{(tmp / 'smoke.db').as_posix()}"
+    os.environ["UPLOAD_DIR"] = str(tmp / "uploads")
+    os.environ["TORCH_NUM_THREADS"] = os.environ.get("TORCH_NUM_THREADS", "1")
+    if args.checkpoint:
+        os.environ["MODEL_PATH"] = str(args.checkpoint)
+    else:
+        os.environ["MODEL_PATH"] = str(tmp / "no-such-checkpoint.pt")
+    print(f"scratch: {tmp}")
+
+    sys.path.insert(0, str(ROOT / "backend"))
+    from fastapi.testclient import TestClient
+
+    from app.main import app
+
+    with TestClient(app) as client:
+        print("\n-- health --")
+        r = client.get("/health")
+        h = r.json()
+        check("GET /health answers 200", r.status_code == 200, str(r.status_code))
+        check("health reports the database as ok", h.get("database") == "ok",
+              str(h.get("database")))
+        expect_model = bool(args.checkpoint)
+        check(f"model_loaded is {expect_model}", h.get("model_loaded") == expect_model,
+              str(h.get("error")))
+
+        print("\n-- upload validation (the rejection paths) --")
+        r = client.post("/upload", files={"file": ("x.txt", b"hello", "text/plain")})
+        check("a .txt extension is rejected", r.status_code == 400, r.text[:90])
+
+        r = client.post("/upload", files={"file": ("evil.png", b"MZ\x90not-an-image",
+                                                   "image/png")})
+        check("a non-image renamed .png is rejected by decoding it",
+              r.status_code == 400, r.text[:90])
+
+        r = client.post("/upload", files={"file": ("empty.png", b"", "image/png")})
+        check("an empty file is rejected", r.status_code == 400, r.text[:90])
+
+        over = b"\x89PNG\r\n\x1a\n" + b"\x00" * (11 * 1024 * 1024)
+        r = client.post("/upload", files={"file": ("big.png", over, "image/png")})
+        check("a file over MAX_UPLOAD_MB is rejected", r.status_code == 400, r.text[:90])
+
+        from app import config as cfg
+        from app import storage
+        try:
+            storage.read_limited(io.BytesIO(b"x" * (cfg.MAX_UPLOAD_BYTES + 1)))
+            check("read_limited stops at the limit without a Content-Length", False)
+        except storage.UploadRejected:
+            check("read_limited stops at the limit without a Content-Length", True)
+
+        print("\n-- upload --")
+        payload = Path(args.image).read_bytes() if args.image else png_bytes()
+        name = Path(args.image).name if args.image else "synthetic.png"
+        r = client.post("/upload", files={"file": (name, payload, "image/png")})
+        if not check("a valid image is accepted", r.status_code == 200, r.text[:140]):
+            return report()
+        up = r.json()
+        check("the upload row carries the real pixel size",
+              up["image_width"] > 0 and up["image_height"] > 0,
+              f"{up['image_width']}x{up['image_height']}")
+        check("the client's filename is kept for display only",
+              up["original_filename"] == name)
+        check("the stored file exists on disk",
+              any(Path(os.environ["UPLOAD_DIR"]).iterdir()))
+        check("a first upload is not reported as a duplicate",
+              up["duplicate_of"] is None, str(up["duplicate_of"]))
+
+        r = client.post("/upload", files={"file": ("again.png", payload, "image/png")})
+        again = r.json()
+        check("the same bytes uploaded twice report the earlier upload",
+              again["duplicate_of"] == up["id"], str(again["duplicate_of"]))
+        check("the duplicate is still its own row", again["id"] != up["id"])
+
+        print("\n-- analyze --")
+        r = client.post("/analyze", json={"upload_id": "nope"})
+        check("an unknown upload_id is a 404", r.status_code == 404, str(r.status_code))
+
+        if not expect_model:
+            r = client.post("/analyze", json={"upload_id": up["id"]})
+            check("without a checkpoint /analyze is a 503, not a crash",
+                  r.status_code == 503, r.text[:90])
+            skip("the analysis itself", "no --checkpoint given")
+            skip("Grad-CAM, history and feedback on a real analysis", "no --checkpoint given")
+            return report()
+
+        r = client.post("/analyze", json={"upload_id": up["id"]})
+        if not check("POST /analyze answers 200", r.status_code == 200, r.text[:160]):
+            return report()
+        a = r.json()
+        print(f"       -> p={a['probability']:.4f} logit={a['logit']:.3f} "
+              f"verdict={a['verdict']} in {a['inference_ms']}ms")
+        check("the probability is a probability", 0.0 <= a["probability"] <= 1.0)
+        check("the verdict is one of the three states",
+              a["verdict"] in ("fracture", "no_fracture", "needs_review"), a["verdict"])
+        check("needs_review agrees with the verdict",
+              a["needs_review"] == (a["verdict"] == "needs_review"))
+        check("the band it was judged against is recorded on the row",
+              a["review_lo"] is not None and a["review_hi"] is not None,
+              f"({a['review_lo']}, {a['review_hi']})")
+        check("the response carries the disclaimer", bool(a["disclaimer"]))
+
+        in_band = a["review_lo"] <= a["probability"] <= a["review_hi"]
+        check("a probability inside the band is deferred, not decided",
+              (a["verdict"] == "needs_review") == in_band,
+              f"p={a['probability']:.4f} band=({a['review_lo']}, {a['review_hi']})")
+
+        print("\n-- the derived images --")
+        r = client.get(a["gradcam_url"])
+        check("the Grad-CAM overlay is served as a PNG",
+              r.status_code == 200 and r.content[:8] == b"\x89PNG\r\n\x1a\n",
+              f"{r.status_code}, {len(r.content)} bytes")
+        r = client.get(a["image_url"])
+        check("the original X-ray is served back", r.status_code == 200,
+              f"{r.status_code}, {len(r.content)} bytes")
+
+        print("\n-- re-analysing the same upload --")
+        r2 = client.post("/analyze", json={"upload_id": up["id"]})
+        check("the same upload can be analysed again (a second row, same file)",
+              r2.status_code == 200 and r2.json()["id"] != a["id"])
+
+        print("\n-- history --")
+        r = client.get("/history", params={"limit": 10})
+        hist = r.json()
+        check("GET /history answers 200", r.status_code == 200)
+        check("history counts both analyses", hist["total"] == 2, str(hist["total"]))
+        check("history is newest first",
+              hist["items"][0]["created_at"] >= hist["items"][-1]["created_at"])
+        check("history carries the original filename",
+              hist["items"][0]["original_filename"] == name)
+        r = client.get("/history", params={"needs_review": not a["needs_review"]})
+        check("the needs_review filter excludes the other state",
+              all(i["needs_review"] != a["needs_review"] for i in r.json()["items"]))
+
+        print("\n-- feedback --")
+        r = client.post("/feedback", json={"analysis_id": "nope", "assessment": "correct"})
+        check("feedback on an unknown analysis is a 404", r.status_code == 404)
+        r = client.post("/feedback", json={"analysis_id": a["id"], "assessment": "maybe"})
+        check("an assessment outside correct/wrong is a 422", r.status_code == 422)
+        r = client.post("/feedback", json={"analysis_id": a["id"], "assessment": "wrong"})
+        check("'wrong' without corrected_verdict is refused", r.status_code == 422,
+              r.text[:90])
+
+        r = client.post("/feedback", json={"analysis_id": a["id"], "assessment": "wrong",
+                                           "corrected_verdict": "fracture",
+                                           "note": "clear distal radius fracture"})
+        check("a complete 'wrong' is stored", r.status_code == 201, r.text[:120])
+        r = client.post("/feedback", json={"analysis_id": a["id"], "assessment": "correct"})
+        check("a second opinion is appended, not an overwrite", r.status_code == 201)
+
+        r = client.get(f"/analyses/{a['id']}")
+        got = r.json()
+        check("both pieces of feedback come back with the analysis",
+              len(got["feedback"]) == 2, str(len(got["feedback"])))
+        check("the model's own verdict is unchanged by the feedback",
+              got["verdict"] == a["verdict"] and got["probability"] == a["probability"])
+
+    return report()
+
+
+def report() -> int:
+    print()
+    if failures:
+        print(f"FAILED: {len(failures)} check(s): {failures}")
+        return 1
+    print(f"all checks passed{f' ({len(skipped)} skipped)' if skipped else ''}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
