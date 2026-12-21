@@ -45,6 +45,29 @@ data/          datasets, not committed (only data/splits/*.csv is)
 FracAtlas is not committed. See [docs/DATASET.md](docs/DATASET.md) for how to download it
 and verify your copy.
 
+## Training and model weights
+
+Weights are not committed. To reproduce them:
+
+```bash
+python -m venv .venv
+.venv/Scripts/pip install -r ml/requirements.txt
+.venv/Scripts/pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+
+python ml/src/build_split.py --root data/raw/FracAtlas    # deterministic, seed 42
+python ml/src/train.py --epochs 20 --freeze-epochs 3 --size 384 --batch-size 16
+python ml/src/evaluate.py --checkpoint ml/models/best.pt
+```
+
+Training needs a GPU. `ml/notebooks/colab_train.ipynb` runs the same scripts on Colab,
+downloads the dataset itself and checkpoints to Google Drive after every epoch, so an
+interrupted session resumes with `--resume`. Inference runs on CPU.
+
+DenseNet121 (ImageNet weights), single logit, `BCEWithLogitsLoss` with `pos_weight = 4.67`
+to counter the 1:4.7 class imbalance. Stage 1 trains the classifier head with the backbone
+frozen; stage 2 unfreezes everything at a lower learning rate. Input is 384x384 rather than
+the usual 224 because the median fracture covers only 0.40% of the image.
+
 ## Results
 
 Not measured yet. Real metrics only, this table stays empty until training has run.
