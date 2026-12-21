@@ -82,6 +82,10 @@ def main() -> int:
     ap.add_argument("--resume", action="store_true")
     ap.add_argument("--no-pretrained", action="store_true")
     ap.add_argument("--no-mlflow", action="store_true")
+    ap.add_argument("--mlflow-uri", default=None,
+                    help="where MLflow stores runs, e.g. sqlite:///mlflow.db or a tracking "
+                         "server URL. A file:/... store is refused by MLflow 3. Leave unset "
+                         "for the default, which on Colab dies with the session.")
     ap.add_argument("--run-name", default=None)
     ap.add_argument("--note", default="", help="one line on what changed in this run")
     args = ap.parse_args()
@@ -133,6 +137,8 @@ def main() -> int:
         try:
             import mlflow as _mlflow
             mlflow = _mlflow
+            if args.mlflow_uri:
+                mlflow.set_tracking_uri(args.mlflow_uri)
             mlflow.set_experiment("orthoai-classification")
             mlflow.start_run(run_name=args.run_name)
             mlflow.log_params({k: str(v) for k, v in vars(args).items()})
@@ -188,11 +194,16 @@ def main() -> int:
         with log_path.open("a", encoding="utf-8") as fh:
             fh.write(json.dumps(row) + "\n")
         if mlflow:
-            mlflow.log_metrics(
-                {f"val_{k}": v for k, v in val_metrics.items() if isinstance(v, (int, float))},
-                step=epoch,
-            )
-            mlflow.log_metric("train_loss", train_loss, step=epoch)
+            try:
+                mlflow.log_metrics(
+                    {f"val_{k}": v for k, v in val_metrics.items()
+                     if isinstance(v, (int, float))},
+                    step=epoch,
+                )
+                mlflow.log_metric("train_loss", train_loss, step=epoch)
+            except Exception as exc:
+                print(f"  MLflow logging failed ({exc}); continuing without it")
+                mlflow = None
 
         if val_metrics["auc"] == val_metrics["auc"] and val_metrics["auc"] > best_val_auc:
             best_val_auc = val_metrics["auc"]
@@ -205,7 +216,10 @@ def main() -> int:
     print(f"checkpoints: {ckpt_path} (last), {best_path} (best)")
     print(f"per-epoch log: {log_path}")
     if mlflow:
-        mlflow.end_run()
+        try:
+            mlflow.end_run()
+        except Exception as exc:
+            print(f"MLflow end_run failed ({exc})")
     return 0
 
 

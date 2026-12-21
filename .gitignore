@@ -38,8 +38,16 @@ ml/models/*
 # --- Generated figures (regenerate with ml/src/eda.py) ---
 reports/
 
+# --- Run logs ---
+outputs/
+
 # --- Experiment tracking ---
+# MLflow 2.x wrote ./mlruns; 3.x writes a SQLite file instead. Ignore both.
 mlruns/
+mlflow.db
+mlflow.db-journal
+mlflow.db-wal
+mlflow.db-shm
 mlartifacts/
 runs/
 wandb/
