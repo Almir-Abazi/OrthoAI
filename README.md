@@ -9,7 +9,7 @@ preliminary report.
 
 ## Status
 
-Phase 1 of 10, repository scaffold and dataset inspection done.
+Phases 1-4 of 10, dataset, split, classifier and quantified Grad-CAM are implemented. **No real training run yet**, so no metrics are reported.
 
 **Dataset:** FracAtlas, 4,083 X-rays, 719 fractured / 3,364 non-fractured (1:4.7), 924 annotated bounding boxes with segmentation masks.
 
@@ -22,7 +22,7 @@ Phase 1 of 10, repository scaffold and dataset inspection done.
 - **Reliability over raw accuracy**: calibrated confidence with a "needs doctor review" state.
 - **Quantified Grad-CAM**: heatmaps scored against annotated bounding boxes (IoU / pointing game).
 - **Cross-dataset validation**: trained on FracAtlas, tested on MURA, with the drop reported honestly.
-- **Patient-level split**: no leakage between train/val/test.
+- **Leakage-aware split**: byte-identical images never straddle train and test (FracAtlas has no patient IDs; see the limitation above).
 - **Doctor feedback loop**: correct/wrong stored in PostgreSQL.
 - **Reproducible pipeline**: MLflow for experiments, Docker Compose for the stack.
 
@@ -67,6 +67,30 @@ DenseNet121 (ImageNet weights), single logit, `BCEWithLogitsLoss` with `pos_weig
 to counter the 1:4.7 class imbalance. Stage 1 trains the classifier head with the backbone
 frozen; stage 2 unfreezes everything at a lower learning rate. Input is 384x384 rather than
 the usual 224 because the median fracture covers only 0.40% of the image.
+
+## Grad-CAM, quantified
+
+A heatmap that looks convincing proves nothing, so every heatmap is scored against the
+924 real COCO fracture boxes on the fractured test images:
+
+- **Pointing game**: does the hottest pixel of the heatmap fall inside an annotated box?
+- **IoU**: threshold the heatmap at a fraction of its peak, take the bounding box of the
+  largest activated region, overlap it with the annotation.
+- **Box coverage**: how much of the annotated fracture the activated region covers.
+
+They are reported against baselines, because the raw numbers mean nothing alone: a peak
+thrown uniformly at random (hit probability = the fraction of the image the boxes cover,
+fractures being tiny), and a centred square the average size of the model's own regions.
+Beating those is the claim; the absolute value is not.
+
+```bash
+python ml/src/gradcam.py --self-test                          # metrics on synthetic cases
+python ml/src/gradcam.py --checkpoint ml/models/best.pt --image IMG0000057.jpg
+python ml/src/eval_gradcam.py --checkpoint ml/models/best.pt  # JSON + example grid in reports/
+```
+
+The localisation metrics are verified on synthetic heatmaps whose answer is known by hand
+(`--self-test`), so a broken metric cannot be mistaken for a bad model.
 
 ## Results
 

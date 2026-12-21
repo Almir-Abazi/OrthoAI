@@ -63,7 +63,7 @@ At a 224x224 input that is ~201 px, about a 14x14 patch; the 5th percentile is n
 This argues for a 320 or 384 input and against aggressive cropping.
 Boxes per image: 1 -> 548 images, 2 -> 146, 3+ -> 25.
 
-### Two data quality problems, both handled
+### Three data quality problems, all handled
 
 1. **Mislabeled duplicates.** `IMG0003375.jpg` and `IMG0003376.jpg` sit in *both*
    `images/Fractured/` and `images/Non_fractured/`. `dataset.csv`, COCO and YOLO all label them
@@ -75,6 +75,15 @@ Boxes per image: 1 -> 548 images, 2 -> 146, 3+ -> 25.
    A plain random split would have put the same X-ray in both train and test and inflated the
    test score. -> `build_split.py` hashes every file and keeps identical content in one split.
    Labels inside each group are consistent, so no relabelling was needed.
+
+3. **Truncated JPEGs.** 59 of the 4,083 files are missing the last bytes of their scan data
+   (between 0 and 67 bytes each), so PIL raises `OSError: image file is truncated` instead of
+   decoding them. All 59 are non-fractured and all sit in the `IMG0004028`-`IMG0004347` range,
+   i.e. the tail of the collection. Measured, not estimated: train 33, val 17, test 9.
+   A smoke test on the first 200 images never touches them, so this only surfaces on a full run.
+   -> `dataset.py` sets `ImageFile.LOAD_TRUNCATED_IMAGES = True`: the missing part is a couple of
+   pixel rows at the bottom edge, which is completed with grey. Dropping the files instead would
+   have silently shifted the class balance and `pos_weight`.
 
 ### Split
 
