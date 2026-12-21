@@ -1,0 +1,62 @@
+# --- Local working brief (contains personal context; kept out of the repo) ---
+
+# --- Secrets / env ---
+.env
+*.env
+!.env.example
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+*.egg-info/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# --- Datasets & images (never commit) ---
+# (Git does not descend into an excluded dir, so exclude contents, not the dir)
+data/*
+!data/splits/
+data/splits/*
+!data/splits/*.csv
+datasets/
+*.dcm
+backend/uploads/
+backend/static/uploads/
+
+# --- Model weights ---
+*.pt
+*.pth
+*.onnx
+*.ckpt
+*.h5
+*.pkl
+ml/models/*
+!ml/models/.gitkeep
+
+# --- Experiment tracking ---
+mlruns/
+mlartifacts/
+runs/
+wandb/
+
+# --- Node / frontend ---
+node_modules/
+dist/
+.vite/
+*.local
+
+# --- Docker / DB volumes ---
+pgdata/
+postgres-data/
+*.sql.gz
+*.dump
+
+# --- OS / editors ---
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/
