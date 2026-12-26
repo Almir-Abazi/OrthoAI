@@ -40,6 +40,14 @@ class FeedbackOut(BaseModel):
     note: str | None = None
 
 
+class DetectionOut(BaseModel):
+    x0: float = Field(..., ge=0.0, le=1.0)
+    y0: float = Field(..., ge=0.0, le=1.0)
+    x1: float = Field(..., ge=0.0, le=1.0)
+    y1: float = Field(..., ge=0.0, le=1.0)
+    confidence: float = Field(..., ge=0.0, le=1.0)
+
+
 class AnalysisOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -66,6 +74,12 @@ class AnalysisOut(BaseModel):
     looks_like_xray: bool = True
     input_warning: str | None = Field(
         None, description="set when the upload does not look like a radiograph at all")
+    detections: list[DetectionOut] = Field(
+        default_factory=list,
+        description="detector boxes in unit coordinates, highest confidence first; "
+                    "empty when no detector is loaded or nothing was found")
+    detector_checkpoint: str | None = None
+    detection_ms: int | None = None
     feedback: list[FeedbackOut] = []
     disclaimer: str
 

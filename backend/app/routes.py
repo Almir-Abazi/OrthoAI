@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import json
+import logging
 from pathlib import Path
 
 from fastapi import (APIRouter, Depends, File, HTTPException, Query, Request,
@@ -10,12 +12,14 @@ from sqlalchemy.orm import Session, selectinload
 
 from . import config, storage
 from .db import get_session
+from .detection import detector
 from .inference import ModelUnavailable, service
 from .models import Analysis, Feedback, Upload
-from .schemas import (AnalysisOut, AnalyzeIn, FeedbackIn, FeedbackOut,
-                      HealthOut, HistoryOut, UploadOut)
+from .schemas import (AnalysisOut, AnalyzeIn, DetectionOut, FeedbackIn,
+                      FeedbackOut, HealthOut, HistoryOut, UploadOut)
 
 router = APIRouter()
+log = logging.getLogger("orthoai")
 
 
 def _to_out(analysis: Analysis) -> AnalysisOut:
@@ -41,6 +45,9 @@ def _to_out(analysis: Analysis) -> AnalysisOut:
         feedback=[FeedbackOut.model_validate(f) for f in analysis.feedback],
         looks_like_xray=analysis.upload.looks_like_xray,
         input_warning=analysis.upload.input_warning,
+        detections=[DetectionOut(**b) for b in json.loads(analysis.detections_json or "[]")],
+        detector_checkpoint=analysis.detector_checkpoint,
+        detection_ms=analysis.detection_ms,
         disclaimer=config.DISCLAIMER,
     )
 
@@ -160,6 +167,15 @@ def analyze(body: AnalyzeIn, session: Session = Depends(get_session)) -> Analysi
     with Image.open(path) as im:
         image = im.convert("RGB")
 
+    detected = detector.available
+    boxes, detect_ms = [], 0
+    if detected:
+        try:
+            boxes, detect_ms = detector.detect(image)
+        except Exception as exc:
+            log.warning("detection failed for upload %s: %s", up.id, exc)
+            detected = False
+
     try:
         result = service.analyze(image)
     except ModelUnavailable as exc:
@@ -178,6 +194,9 @@ def analyze(body: AnalyzeIn, session: Session = Depends(get_session)) -> Analysi
         review_hi=service.calibration["review_hi"],
         provisional_model=service.provisional,
         inference_ms=result["inference_ms"],
+        detections_json=json.dumps([b.as_dict() for b in boxes]) if boxes else None,
+        detector_checkpoint=detector.checkpoint.name if detected else None,
+        detection_ms=detect_ms if detected else None,
     )
     session.add(analysis)
     session.flush()

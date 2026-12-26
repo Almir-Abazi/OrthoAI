@@ -150,6 +150,37 @@ def main() -> int:
               (a["verdict"] == "needs_review") == in_band,
               f"p={a['probability']:.4f} band=({a['review_lo']}, {a['review_hi']})")
 
+        print("\n-- detection --")
+        from app.detection import detector
+
+        check("the response always carries a detections list",
+              isinstance(a["detections"], list), type(a["detections"]).__name__)
+        if detector.available:
+            print(f"       -> {len(a['detections'])} box(es) from "
+                  f"{a['detector_checkpoint']} in {a['detection_ms']}ms")
+            check("the checkpoint that produced them is named",
+                  bool(a["detector_checkpoint"]))
+            for b in a["detections"]:
+                if not check("every box is in unit coordinates, x0<x1 and y0<y1",
+                             0.0 <= b["x0"] < b["x1"] <= 1.0
+                             and 0.0 <= b["y0"] < b["y1"] <= 1.0, str(b)):
+                    break
+            for b in a["detections"]:
+                if not check("every confidence is a probability",
+                             0.0 <= b["confidence"] <= 1.0, str(b["confidence"])):
+                    break
+            confs = [b["confidence"] for b in a["detections"]]
+            check("boxes come back highest confidence first", confs == sorted(confs, reverse=True),
+                  str(confs[:4]))
+            again = client.get(f"/analyses/{a['id']}").json()
+            check("reopening the analysis returns the same boxes",
+                  again["detections"] == a["detections"],
+                  f"{len(again['detections'])} vs {len(a['detections'])}")
+        else:
+            check("with no detector the list is empty, not an error",
+                  a["detections"] == [] and a["detector_checkpoint"] is None)
+            skip("the box geometry checks", "no detector checkpoint loaded")
+
         print("\n-- the derived images --")
         r = client.get(a["gradcam_url"])
         check("the Grad-CAM overlay is served as a PNG",
@@ -199,6 +230,28 @@ def main() -> int:
               len(got["feedback"]) == 2, str(len(got["feedback"])))
         check("the model's own verdict is unchanged by the feedback",
               got["verdict"] == a["verdict"] and got["probability"] == a["probability"])
+
+        print("\n-- the detector-failure path --")
+        if detector.available:
+            broken = client.post("/upload", files={"file": ("again.png", png_bytes(), "image/png")})
+            broken_id = broken.json()["id"]
+            original = detector.detect
+            detector.detect = lambda *a, **k: (_ for _ in ()).throw(RuntimeError("boom"))
+            try:
+                bad = client.post("/analyze", json={"upload_id": broken_id})
+            finally:
+                detector.detect = original
+            check("a detector that throws still returns the analysis",
+                  bad.status_code == 200, bad.text[:90])
+            if bad.status_code == 200:
+                bj = bad.json()
+                check("a failed detection names no checkpoint, so it cannot be read "
+                      "as a clean negative",
+                      bj["detector_checkpoint"] is None and bj["detections"] == []
+                      and bj["detection_ms"] is None,
+                      f"checkpoint={bj['detector_checkpoint']} ms={bj['detection_ms']}")
+        else:
+            skip("the detector-failure path", "no detector checkpoint loaded")
 
     return report()
 

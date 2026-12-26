@@ -4,4 +4,5 @@ import App from './App.vue'
 import { router } from './router.js'
 import './styles/index.css'
 
-createApp(App).use(router).mount('#app')
+const app = createApp(App).use(router)
+router.isReady().finally(() => app.mount('#app'))

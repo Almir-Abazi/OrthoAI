@@ -92,7 +92,7 @@ const feedbackOf = (item) => {
     <template v-else>
       <h2>No analysis yet</h2>
       <p>Every X-ray you analyze is saved here with its result.</p>
-      <RouterLink class="btn btn-primary" to="/">Analyze an X-ray</RouterLink>
+      <RouterLink class="btn btn-primary" to="/analyze">Analyze an X-ray</RouterLink>
     </template>
   </section>
 

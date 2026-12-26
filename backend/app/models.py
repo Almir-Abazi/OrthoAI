@@ -65,6 +65,10 @@ class Analysis(Base):
     provisional_model: Mapped[bool] = mapped_column(Boolean, default=False)
 
     gradcam_filename: Mapped[str | None] = mapped_column(String(80), nullable=True)
+
+    detections_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    detector_checkpoint: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    detection_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
     inference_ms: Mapped[int] = mapped_column(Integer)
 
     upload: Mapped[Upload] = relationship(back_populates="analyses")

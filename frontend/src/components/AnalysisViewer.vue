@@ -1,10 +1,15 @@
 <script setup>
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 
 import { fileUrl } from '../api.js'
+import DetectionBoxes from './DetectionBoxes.vue'
 import XrayFrame from './XrayFrame.vue'
 
-defineProps({ analysis: { type: Object, required: true } })
+const props = defineProps({ analysis: { type: Object, required: true } })
+
+const detections = computed(() =>
+  props.analysis.detector_checkpoint ? props.analysis.detections : null,
+)
 
 const TABS = [
   { id: 'original', label: 'Original' },
@@ -47,24 +52,32 @@ function move(step) {
       </button>
     </div>
     <div id="xray-view" class="view" role="tabpanel" :aria-labelledby="`tab-${active}`">
-      <div v-if="active === 'detection'" class="unavailable">
+      <div v-if="active === 'detection' && !detections" class="unavailable">
         <h2>Detection is not available yet</h2>
-        <p>Boxes around a fracture need a second model, which has not been trained.</p>
+        <p>Boxes around a fracture come from a second model, which is not ready.</p>
       </div>
       <XrayFrame
-        v-show="active !== 'detection'"
+        v-show="active !== 'detection' || detections"
         :src="fileUrl(analysis.image_url)"
         :alt="`X-ray ${analysis.original_filename}`"
         :overlay="fileUrl(analysis.gradcam_url)"
         :overlay-alt="`Heatmap over X-ray ${analysis.original_filename}`"
         :show-overlay="active === 'gradcam'"
-      />
+      >
+        <DetectionBoxes v-if="active === 'detection' && detections" :boxes="detections" />
+      </XrayFrame>
     </div>
     <p class="caption muted">
       <template v-if="active === 'gradcam'">
         Red shows what influenced the answer, not an exact place.
       </template>
       <template v-else-if="active === 'original'">The image as it was uploaded.</template>
+      <template v-else-if="detections?.length">
+        A box shows where the detection model sees a fracture. The number is its confidence.
+      </template>
+      <template v-else-if="detections">
+        The detection model marked nothing. This does not rule out a fracture.
+      </template>
     </p>
   </section>
 </template>

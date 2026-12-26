@@ -117,7 +117,7 @@ onBeforeUnmount(clearFile)
       <h1 ref="resultHeading" tabindex="-1" class="file-name">
         {{ result ? result.original_filename : 'Analysis' }}
       </h1>
-      <RouterLink class="btn" to="/">Analyze another X-ray</RouterLink>
+      <RouterLink class="btn" to="/analyze">Analyze another X-ray</RouterLink>
     </div>
 
     <template v-if="result">

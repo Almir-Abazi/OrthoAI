@@ -10,6 +10,7 @@ from . import config
 from .db import add_missing_columns, engine
 from .inference import service
 from .models import Base
+from .detection import detector
 from .routes import backfill_xray_flags, router
 
 log = logging.getLogger("orthoai")
@@ -29,6 +30,8 @@ async def lifespan(app: FastAPI):
 
     config.UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
     service.load()
+    detector.load()
+    detector.warm_up()
     if service.ready:
         log.info("model loaded: %s (epoch %s, %dpx)%s", service.checkpoint,
                  service.epoch, service.size,

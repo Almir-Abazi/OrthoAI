@@ -1,14 +1,13 @@
 <script setup>
-const DISCLAIMER =
-  'Research prototype for decision support. The output is not a medical diagnosis and must be reviewed by a qualified health professional.'
+import { DISCLAIMER } from '../format.js'
 </script>
 
 <template>
   <div class="shell">
     <header class="side">
-      <RouterLink class="wordmark" to="/" aria-label="OrthoAI, new analysis">OrthoAI</RouterLink>
+      <RouterLink class="wordmark" to="/" aria-label="OrthoAI, introduction">OrthoAI</RouterLink>
       <nav aria-label="Main">
-        <RouterLink class="nav-link" to="/">New analysis</RouterLink>
+        <RouterLink class="nav-link" to="/analyze">New analysis</RouterLink>
         <RouterLink class="nav-link" to="/history">History</RouterLink>
       </nav>
       <p class="disclaimer in-side">{{ DISCLAIMER }}</p>

@@ -41,6 +41,7 @@ function onError() {
         :alt="overlayAlt"
         @error="overlayFailed = true"
       />
+      <slot />
     </div>
     <p v-if="showOverlay && overlayFailed" class="missing over">The heatmap could not be loaded.</p>
   </div>
@@ -60,6 +61,7 @@ function onError() {
   container-type: size;
 }
 .frame {
+  position: relative;
   width: min(100cqw, 100cqh * var(--ratio));
   aspect-ratio: var(--ratio);
   visibility: hidden;

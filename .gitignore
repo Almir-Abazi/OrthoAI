@@ -70,3 +70,6 @@ Thumbs.db
 desktop.ini
 .idea/
 .vscode/
+
+# --- Example X-rays of the intro page (create with frontend/scripts/make_intro_images.py) ---
+frontend/src/assets/intro/

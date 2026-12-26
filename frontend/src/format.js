@@ -49,3 +49,6 @@ export function feedbackText(feedback) {
 
 export const latestFeedback = (list) =>
   [...list].sort((a, b) => a.created_at.localeCompare(b.created_at)).at(-1) ?? null
+
+export const DISCLAIMER =
+  'Research prototype for decision support. The output is not a medical diagnosis and must be reviewed by a qualified health professional.'

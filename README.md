@@ -222,8 +222,10 @@ roughly half of everything, which is the honest capability of a 0.92-AUC model o
 that cover under 1% of the image. Test came out better than validation on the safety
 constraint (1.9% against 4.6%), so the band is not a validation artefact.
 
-Both numbers are flags: `calibrate.py --max-missed-fraction 0.10 --min-precision 0.70` roughly
-halves the referrals at double the misses. Which pair ships is a safety judgement.
+Both numbers are flags, and the choice between them is a safety judgement rather than a
+technical one: `calibrate.py --max-missed-fraction 0.10 --min-precision 0.70` roughly halves
+the referrals at double the misses. **Decided on 26 December: keep the safer 0.05 / 0.70.**
+Referring half the cases is the price of missing two fractures instead of four.
 
 A self-test case locks the regression in: a synthetic majority-class split where a single
 threshold scores 95% accuracy while hiding 50 of 170 fractures. The old rule accepted it; the
@@ -282,6 +284,55 @@ about half of all cases; the API reads the band from that file, so retuning it n
 change. Each response also carries the disclaimer, a `provisional_model` flag so a
 smoke-test checkpoint can never be presented as a result, and an `input_warning` when the
 upload does not look like a radiograph.
+
+### Detection boxes come back as numbers, not as a picture
+
+`POST /analyze` and every read of an analysis carry a `detections` list:
+
+```json
+{"detections": [{"x0": 0.492, "y0": 0.426, "x1": 0.590, "y1": 0.567, "confidence": 0.175}],
+ "detector_checkpoint": "best.pt", "detection_ms": 83}
+```
+
+Coordinates are fractions of the original image, 0 to 1, highest confidence
+first. The API does not draw them, for two reasons: unit coordinates survive
+every resize between the model and the browser where pixel coordinates do not,
+and the colour then lives in exactly one place. **The page draws them in red,
+`#FF3B30`**; changing that is a CSS edit, not a re-analysis.
+
+Boxes are stored with the analysis rather than recomputed, so reopening one
+from history shows what the model said that day, not what a newer checkpoint
+would say now.
+
+There are three states and the page must tell them apart, which is why
+`detector_checkpoint` exists:
+
+| `detector_checkpoint` | `detections` | means |
+|---|---|---|
+| null | `[]` | no detector is loaded; say detection is unavailable |
+| set | `[]` | the model looked and marked nothing - **this does not rule out a fracture** |
+| set | boxes | what it found |
+
+A detector that raises is caught, logged and reported as the first row, never
+the second: a crash must not be readable as a clean negative.
+
+**A checkpoint inside a training run is only loaded once that run has
+finished.** YOLO writes `best.pt` from the first epoch, so the file exists for
+hours while the model is still useless; an API started on the host during
+training would have served those boxes as results. `train_yolo.py` writes
+`summary.json` when the run returns, and that is the signal. A checkpoint that
+is not laid out as `<run>/weights/*.pt` - weights carried back from Colab, say
+- is taken as deliberate and loaded. `DETECTOR_ALLOW_UNFINISHED=1` overrides
+the gate.
+
+The classifier's verdict is never affected by detection, and the detector's
+confidence is its own: it is not calibrated, not comparable to the classifier's
+probability, and must not be mixed with it.
+
+`ultralytics` ships in the API image, so the containerised demo draws boxes
+like everything else. The import is still lazy, because the API also runs from
+a host virtualenv that may not have it; there the Detection tab is empty rather
+than the server failing to start.
 
 ### Running it with Docker
 
@@ -348,6 +399,128 @@ Numbers come from `reports/test_metrics.json`, `reports/gradcam_metrics.json` an
 
 **Not yet measured:** cross-dataset validation on MURA (Phase 9) and detection mAP
 (Phase 8). Nothing here is claimed for them.
+
+## Detection (YOLO) - prepared, not yet trained
+
+The classifier says whether there is a fracture; Grad-CAM was supposed to say
+where, and [measured honestly](#what-it-actually-scores) it does not - its IoU
+loses to a box drawn in the middle of the image. A detector trained directly on
+the boxes is the right tool for that question, because localising is the only
+thing it is asked to do.
+
+### The dataset
+
+`ml/src/build_yolo_dataset.py` converts the COCO boxes to YOLO format, reusing
+`data/splits` exactly, so the detector inherits the same patient-level split and
+the test images stay unseen by both models.
+
+```powershell
+.venv\Scripts\python ml/src/build_yolo_dataset.py --out data/yolo --verify --draw reports/yolo_label_check.png
+```
+
+| split | images | boxes | |
+|---|---|---|---|
+| train | 554 | 653 | 504 fractured + 50 background |
+| val | 120 | 138 | 109 fractured + 11 background |
+| test | 106 | 133 | fractured only |
+
+Images are hardlinked rather than copied, so the 98 MB folder costs no extra disk.
+
+**Two checks, because a silent coordinate bug here would poison everything
+downstream.** The labels are generated from the COCO annotations, then compared
+against the YOLO labels FracAtlas happens to ship: 719 files, largest
+coordinate difference **0.00000**. And `--draw` reads the written files back and
+draws them on the images - they land on the wrist, the distal radius, the
+ankle, and two-view radiographs correctly get one box per view.
+
+**Background images: 10% of the fractured count, and that is a decision.** A
+detector learns "not everything is a fracture" only from images with no box in
+them. But FracAtlas is 83% healthy, so taking all of them would make the
+dataset five parts background to one part signal - five times the CPU epoch for
+no extra box to learn from, and a pull towards predicting nothing, which scores
+well on background and badly on mAP. 10% is Ultralytics' own guidance.
+Train and val get background; **test does not**, so test mAP answers one
+question cleanly - when a fracture is there, is it found and where - while how
+often the detector invents one is better measured on all 502 healthy test
+images than on the 10 a proportional share would have included.
+
+### Why 640 pixels
+
+The boxes are small. Over all 924 of them the median covers **0.40% of the
+image area** and 84% cover under 1%; the 10th percentile is 0.15%. A median box
+is about 6% of the image width, so at 640 px it is roughly 40 px across and the
+smallest are nearer 20. Image size is the single parameter that matters most
+here, which is why the cheap way to save an hour - training smaller - attacks
+exactly the thing that makes the problem hard.
+
+The model is `yolo11n`, the smallest of the family (2.6 M parameters). There are
+504 training images with 653 boxes between them; a larger backbone would
+memorise that in a few epochs.
+
+### Measured cost on this laptop's CPU
+
+Timed on this machine, not estimated: a 1-epoch run and a 3-epoch run separate
+the fixed cost from the per-epoch cost.
+
+| | per epoch | 80 epochs |
+|---|---|---|
+| **640 px** | **120 s** (measured) | **2 h 40 m** |
+| 480 px | ~70 s (scaled, not measured) | ~1 h 35 m |
+
+Fixed startup cost is 23 s. Inference after training is 36 ms an image at 640.
+A checkpoint is written every epoch and `--resume` continues from it, so a
+closed lid costs one epoch, not the run. On a machine with an NVIDIA GPU the
+whole thing is a matter of minutes rather than hours.
+
+```powershell
+.venv\Scripts\python ml/src/train_yolo.py --smoke
+```
+
+```powershell
+.venv\Scripts\python ml/src/train_yolo.py --epochs 80 --imgsz 640
+```
+
+The smoke run completes in 1.2 minutes and reaches mAP50 0.0006, which is
+nothing and is meant to be: two epochs on 55 images proves the pipeline runs and
+proves nothing else. **No full run has been done, so there is no mAP to report
+and none is claimed.**
+
+### The licence, and what was decided
+
+**Ultralytics is AGPL-3.0**, confirmed from the installed package metadata.
+That is a strong copyleft licence and it reaches further than most:
+
+- Code that imports it and is **distributed** forms a combined work that must
+  itself be released under AGPL-3.0. Publishing `train_yolo.py` in a public
+  repository is distribution.
+- AGPL section 13 adds the part MIT and Apache do not have: if people interact
+  with the software **over a network**, they must be offered its source. An
+  X-ray app served over HTTP is exactly that case.
+
+**Decided on 26 December: ship ultralytics in the API image and license the
+whole project AGPL-3.0.** The source is public anyway, so section 13 costs
+nothing in practice, and the alternative - a Detection tab that works on the
+developer's machine but is empty in the demo everyone actually sees - was not
+worth the licence gymnastics.
+
+The cost is worth stating rather than glossing: nobody can reuse this in
+something closed, and some employers' policies steer clear of AGPL code, which
+matters for a repository whose purpose is to be read by them. The option not
+taken was exporting the trained model to ONNX and serving it with
+`onnxruntime` (MIT), which removes the library from the running application
+though it is genuinely unclear whether it settles the question entirely.
+
+### What this is honestly expected to add
+
+It should localise better than Grad-CAM, because Grad-CAM was never trained to
+localise - it explains a classifier's decision and was then measured, fairly,
+against a job it was not given. A detector optimises box overlap directly.
+
+Whether the mAP will be presentable is unknown and will not be guessed here.
+504 training images with 653 boxes is very little for detection, the targets are
+under 1% of the image, and the classifier itself only reaches 0.92 AUC on the
+easier question. The number will be whatever it is and will be reported as
+such, including if it is poor.
 
 ## Running the demo
 

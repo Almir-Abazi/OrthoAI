@@ -10,6 +10,10 @@ def _env(name: str, default: str) -> str:
     return os.environ.get(name, default)
 
 
+def _flag(name: str, default: bool) -> bool:
+    return _env(name, "1" if default else "0").strip().lower() in ("1", "true", "yes", "on")
+
+
 def _path(name: str, default: str) -> Path:
     raw = Path(_env(name, default))
     return raw if raw.is_absolute() else (ROOT / raw)
@@ -31,6 +35,11 @@ DATABASE_URL = database_url()
 
 MODEL_PATH = _path("MODEL_PATH", "ml/models/best.pt")
 CALIBRATION_PATH = _path("CALIBRATION_PATH", "ml/models/calibration.json")
+
+DETECTOR_PATH = _path("DETECTOR_PATH", "ml/models/yolo/yolo11n-640/weights/best.pt")
+DETECTOR_IMGSZ = int(os.environ.get("DETECTOR_IMGSZ", "640"))
+DETECTOR_CONF = float(os.environ.get("DETECTOR_CONF", "0.25"))
+DETECTOR_ALLOW_UNFINISHED = _flag("DETECTOR_ALLOW_UNFINISHED", False)
 UPLOAD_DIR = _path("UPLOAD_DIR", "data/uploads")
 
 MAX_UPLOAD_MB = int(_env("MAX_UPLOAD_MB", "10"))
