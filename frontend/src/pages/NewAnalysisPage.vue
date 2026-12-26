@@ -134,7 +134,7 @@ onBeforeUnmount(clearFile)
           <FeedbackPanel :key="result.id" :analysis="result" @saved="addFeedback" />
         </div>
       </div>
-      <p v-if="duplicate" class="muted">
+      <p v-if="duplicate" class="muted duplicate">
         This exact image was uploaded before.
         <RouterLink to="/history">See the history</RouterLink>
       </p>
@@ -178,7 +178,7 @@ onBeforeUnmount(clearFile)
         </div>
         <p v-else>The image is ready.</p>
 
-        <button v-if="!unreadable && !busy" type="button" class="btn btn-primary big" @click="start">
+        <button v-if="!unreadable && !busy" type="button" class="btn btn-primary btn-big" @click="start">
           {{ error ? 'Try again' : 'Analyze' }}
         </button>
         <button type="button" class="btn" @click="clearFile">
@@ -218,10 +218,6 @@ h1:focus {
 h1:focus-visible {
   outline: 2px solid var(--color-focus);
 }
-.big {
-  min-height: 64px;
-  font-size: var(--text-xl);
-}
 .analyzing {
   display: grid;
   gap: var(--space-sm);
@@ -254,6 +250,13 @@ h1:focus-visible {
   .progress i {
     width: 100%;
     animation: none;
+  }
+}
+@media print {
+  .page-head,
+  .layout,
+  .duplicate {
+    display: none;
   }
 }
 @media (max-width: 60rem) {

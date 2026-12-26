@@ -13,6 +13,8 @@
   --text-3xl: 2.488rem;
   --text-figure: 4.5rem;
   --dur-micro: 120ms;
+  --dur-short: 220ms;
+  --dur-long: 440ms;
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
@@ -112,7 +114,7 @@ textarea {
   min-height: 48px;
   padding: var(--space-xs) var(--space-lg);
   border: 1px solid var(--color-field-edge);
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-button);
   background: var(--color-panel);
   color: var(--color-text);
   font-weight: 600;
@@ -145,6 +147,22 @@ textarea {
     background: var(--color-accent-strong);
   }
 }
+.btn-big {
+  min-height: 64px;
+  border-radius: var(--radius-button-big);
+  font-size: var(--text-xl);
+}
+.quiet-link {
+  text-decoration: none;
+}
+.quiet-link:focus-visible {
+  text-decoration: underline;
+}
+@media (hover: hover) {
+  .quiet-link:hover {
+    text-decoration: underline;
+  }
+}
 .notice {
   display: grid;
   gap: var(--space-sm);
@@ -163,6 +181,27 @@ textarea {
   justify-content: space-between;
   gap: var(--space-sm);
   min-height: 48px;
+}
+@page {
+  size: A4;
+  margin: 14mm;
+}
+@media print {
+  html {
+    font-size: 100%;
+  }
+  body {
+    background: none;
+  }
+  .panel {
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+  }
+  .btn {
+    display: none;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   *,

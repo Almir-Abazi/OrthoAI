@@ -63,6 +63,7 @@ function onPick(event) {
 }
 .big {
   min-height: 56px;
+  border-radius: var(--radius-button-big);
   font-size: var(--text-lg);
 }
 .hint {

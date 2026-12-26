@@ -1,7 +1,7 @@
 <script setup>
 import { computed } from 'vue'
 
-import { percent } from '../format.js'
+import { hasReviewBand, percent, reviewRule } from '../format.js'
 
 const props = defineProps({
   probability: { type: Number, required: true },
@@ -9,12 +9,8 @@ const props = defineProps({
   hi: { type: Number, required: true },
 })
 
-const hasBand = computed(() => props.hi - props.lo >= 0.01)
-const rule = computed(() => {
-  if (!hasBand.value) return `The model says fracture above ${percent(props.hi)}.`
-  if (props.lo <= 0 && props.hi >= 1) return 'With the current settings a doctor decides every case.'
-  return `Between ${percent(props.lo)} and ${percent(props.hi)} a doctor decides.`
-})
+const hasBand = computed(() => hasReviewBand(props.lo, props.hi))
+const rule = computed(() => reviewRule(props.lo, props.hi))
 </script>
 
 <template>
@@ -22,7 +18,7 @@ const rule = computed(() => {
     <div class="track" role="img" :aria-label="`${percent(probability)} on a scale from 0 to 100%. ${rule}`">
       <i v-if="hasBand" class="band" :style="{ left: `${lo * 100}%`, right: `${(1 - hi) * 100}%` }"></i>
       <i v-else class="line" :style="{ left: `${hi * 100}%` }"></i>
-      <i class="mark" :style="{ left: `${probability * 100}%` }"></i>
+      <i class="mark" :style="{ '--at': probability }"></i>
     </div>
     <div class="ends" aria-hidden="true"><span>No fracture</span><span>Fracture</span></div>
     <p class="muted">{{ rule }}</p>
@@ -32,6 +28,7 @@ const rule = computed(() => {
 <style scoped>
 .track {
   position: relative;
+  container-type: inline-size;
   height: 20px;
   margin-block: var(--space-xs);
   border: 1px solid var(--color-field-edge);
@@ -54,11 +51,18 @@ const rule = computed(() => {
 }
 .mark {
   inset-block: -7px;
+  left: 0;
   width: 8px;
   border: 1px solid var(--color-panel);
   border-radius: 4px;
   background: var(--color-text);
-  translate: -50% 0;
+  translate: calc(var(--at) * 100cqw - 50%) 0;
+  animation: arrive var(--dur-long) var(--ease-out);
+}
+@keyframes arrive {
+  from {
+    translate: -50% 0;
+  }
 }
 .ends {
   display: flex;

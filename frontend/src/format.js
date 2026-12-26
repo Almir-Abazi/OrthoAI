@@ -41,6 +41,28 @@ export function detectionText(analysis) {
   return `Detection: ${boxes.length} ${boxes.length === 1 ? 'area' : 'areas'} marked`
 }
 
+export function detectionReport(analysis) {
+  const boxes = detectionsOf(analysis)
+  if (!boxes) return 'Not available. No detection model has checked this image.'
+  if (!boxes.length) return 'No area marked. This does not rule out a fracture.'
+  const sure = boxes.map((b) => percent(b.confidence)).join(', ')
+  return `${boxes.length} ${boxes.length === 1 ? 'area' : 'areas'} marked (confidence ${sure}).`
+}
+
+export const hasReviewBand = (lo, hi) => hi - lo >= 0.01
+
+export function reviewRule(lo, hi) {
+  if (!hasReviewBand(lo, hi)) return `The model says fracture above ${percent(hi)}.`
+  if (lo <= 0 && hi >= 1) return 'With the current settings a doctor decides every case.'
+  return `Between ${percent(lo)} and ${percent(hi)} a doctor decides.`
+}
+
+export function reviewReport({ review_lo: lo, review_hi: hi }) {
+  const rule = reviewRule(lo, hi)
+  if (!hasReviewBand(lo, hi) || (lo <= 0 && hi >= 1)) return rule
+  return `${rule} Below that the model answers no fracture, above it fracture.`
+}
+
 export function percent(p) {
   if (p > 0 && p < 0.01) return '<1%'
   if (p < 1 && p > 0.99) return '>99%'

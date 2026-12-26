@@ -27,6 +27,18 @@ const place = (box) => ({
     0 0 0 1px var(--color-viewer),
     0 0 0 4px var(--color-detection),
     0 0 0 5px var(--color-viewer);
+  animation: settle 360ms var(--ease-out);
+}
+@keyframes settle {
+  from {
+    opacity: 0;
+    scale: 1.25;
+  }
+}
+@media print {
+  .box {
+    animation: none;
+  }
 }
 .label {
   position: absolute;

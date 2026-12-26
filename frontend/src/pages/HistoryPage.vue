@@ -53,7 +53,7 @@ const feedbackOf = (item) => {
     <h1>History</h1>
     <nav class="filters" aria-label="Filter">
       <RouterLink
-        class="filter"
+        class="filter quiet-link"
         :class="{ on: !reviewOnly }"
         :aria-current="!reviewOnly || undefined"
         :to="link({ show: undefined, page: 1 })"
@@ -61,7 +61,7 @@ const feedbackOf = (item) => {
         All
       </RouterLink>
       <RouterLink
-        class="filter"
+        class="filter quiet-link"
         :class="{ on: reviewOnly }"
         :aria-current="reviewOnly || undefined"
         :to="link({ show: 'review', page: 1 })"
@@ -111,7 +111,7 @@ const feedbackOf = (item) => {
         <tbody>
           <tr v-for="item in data.items" :key="item.id">
             <td class="image">
-              <RouterLink :to="{ name: 'new', query: { analysis: item.id } }">
+              <RouterLink class="quiet-link" :to="{ name: 'new', query: { analysis: item.id } }">
                 <span class="thumb">
                   <img :src="fileUrl(item.image_url)" alt="" loading="lazy" @error="$event.target.hidden = true" />
                 </span>
@@ -147,10 +147,9 @@ const feedbackOf = (item) => {
   align-items: center;
   min-height: 44px;
   padding-inline: var(--space-md);
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-button);
   color: var(--color-muted);
   font-weight: 600;
-  text-decoration: none;
   white-space: nowrap;
 }
 .filter.on {
@@ -190,11 +189,9 @@ td {
   display: flex;
   align-items: center;
   gap: var(--space-sm);
-  text-decoration: none;
 }
 .name {
   min-width: 0;
-  text-decoration: underline;
 }
 .thumb {
   flex: none;

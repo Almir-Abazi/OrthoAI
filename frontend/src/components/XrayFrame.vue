@@ -33,10 +33,17 @@ function onError() {
   <div class="stage">
     <p v-if="imageFailed" class="missing">The image cannot be shown.</p>
     <div v-else class="frame" :class="{ ready: ratio }" :style="{ '--ratio': ratio ?? 1 }">
-      <img v-show="!showOverlay || overlayFailed" :src="src" :alt="alt" @load="onLoad" @error="onError" />
+      <img
+        :src="src"
+        :alt="alt"
+        :aria-hidden="(showOverlay && !overlayFailed) || undefined"
+        @load="onLoad"
+        @error="onError"
+      />
       <img
         v-if="overlay && !overlayFailed"
-        v-show="showOverlay"
+        class="overlay"
+        :class="{ shown: showOverlay }"
         :src="overlay"
         :alt="overlayAlt"
         @error="overlayFailed = true"
@@ -73,6 +80,19 @@ img {
   width: 100%;
   height: 100%;
   object-fit: fill;
+}
+.overlay {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity var(--dur-short) linear,
+    visibility var(--dur-short);
+}
+.overlay.shown {
+  opacity: 1;
+  visibility: inherit;
 }
 .missing {
   padding: var(--space-md);

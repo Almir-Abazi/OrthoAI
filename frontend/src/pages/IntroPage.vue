@@ -1,17 +1,21 @@
 <script setup>
+import { onBeforeUnmount, onMounted, ref } from 'vue'
+
 import DetectionBoxes from '../components/DetectionBoxes.vue'
+import HeroScene from '../components/HeroScene.vue'
 import { DISCLAIMER } from '../format.js'
 
-const files = import.meta.glob('../assets/intro/*.jpg', { eager: true, query: '?url', import: 'default' })
+const files = import.meta.glob('../assets/intro/*.{jpg,webp}', { eager: true, query: '?url', import: 'default' })
 const picture = (name) => files[`../assets/intro/${name}.jpg`]
 
-const hero = picture('hero')
 const xray = picture('xray')
 const heatmap = picture('heatmap')
 const detectionPicture = picture('detection')
-const [detection] = Object.values(
-  import.meta.glob('../assets/intro/detection.json', { eager: true, import: 'default' }),
-)
+const data = import.meta.glob('../assets/intro/*.json', { eager: true, import: 'default' })
+const detection = data['../assets/intro/detection.json']
+const hero = data['../assets/intro/hero.json']
+const hand = files['../assets/intro/hero-hand.webp']
+const heat = files['../assets/intro/hero-heat.webp']
 
 const TEST = {
   total: 608,
@@ -23,30 +27,52 @@ const TEST = {
   falseAlarms: 28,
   heatmapHits: 12,
 }
+
+const page = ref(null)
+let observer
+
+onMounted(() => {
+  if (!window.IntersectionObserver || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  observer = new IntersectionObserver(
+    (entries) => {
+      for (const { target, isIntersecting, boundingClientRect } of entries) {
+        if (isIntersecting) {
+          if (target.classList.contains('waiting')) target.classList.replace('waiting', 'arriving')
+          observer.unobserve(target)
+        } else if (boundingClientRect.top > window.innerHeight) {
+          target.classList.add('waiting')
+        }
+      }
+    },
+    { rootMargin: '0px 0px -8% 0px' },
+  )
+  for (const el of page.value.querySelectorAll('[data-reveal]')) observer.observe(el)
+})
+onBeforeUnmount(() => observer?.disconnect())
 </script>
 
 <template>
-  <div class="intro">
+  <div ref="page" class="intro">
     <header class="wrap top">
       <span class="wordmark">OrthoAI</span>
       <nav aria-label="Main">
-        <RouterLink to="/analyze">New analysis</RouterLink>
-        <RouterLink to="/history">History</RouterLink>
+        <RouterLink class="quiet-link" to="/analyze">New analysis</RouterLink>
+        <RouterLink class="quiet-link" to="/history">History</RouterLink>
       </nav>
     </header>
 
     <main>
-      <section class="wrap hero" :class="{ 'no-picture': !hero }">
+      <section class="wrap hero" :class="{ 'no-picture': !hero || !hand }">
         <div class="hero-text">
           <h1>OrthoAI</h1>
           <p class="lead">It looks for broken bones in X-rays, and asks for a doctor when it is not sure.</p>
-          <RouterLink class="btn btn-primary try" to="/analyze">Try it</RouterLink>
+          <RouterLink class="btn btn-primary btn-big try" to="/analyze">Try it</RouterLink>
         </div>
-        <img v-if="hero" class="hero-picture" :src="hero" alt="X-ray of a hand and forearm" />
+        <HeroScene v-if="hero && hand" :hand="hand" :heat="heat" :boxes="hero.boxes" :ratio="hero.ratio" />
       </section>
 
       <section class="band">
-        <div class="wrap">
+        <div class="wrap" data-reveal>
           <h2>How it works</h2>
           <ol class="steps">
             <li>
@@ -65,7 +91,7 @@ const TEST = {
         </div>
       </section>
 
-      <section class="wrap split">
+      <section class="wrap split" data-reveal>
         <div class="text">
           <h2>Where is the fracture?</h2>
           <p v-if="detection && detectionPicture" class="lead">
@@ -88,7 +114,7 @@ const TEST = {
         </div>
       </section>
 
-      <section class="wrap split">
+      <section class="wrap split" data-reveal>
         <div class="text">
           <h2>What influenced the answer?</h2>
           <p class="lead">
@@ -115,7 +141,7 @@ const TEST = {
       </section>
 
       <section class="band">
-        <div class="wrap split">
+        <div class="wrap split" data-reveal>
           <div class="text">
             <h2>It knows when it is not sure</h2>
             <p class="lead">
@@ -144,9 +170,9 @@ const TEST = {
         </div>
       </section>
 
-      <section class="wrap end">
+      <section class="wrap end" data-reveal>
         <h2>Try it with an X-ray</h2>
-        <RouterLink class="btn btn-primary try" to="/analyze">Try it</RouterLink>
+        <RouterLink class="btn btn-primary btn-big try" to="/analyze">Try it</RouterLink>
       </section>
     </main>
 
@@ -193,12 +219,17 @@ nav a {
   align-items: center;
   min-height: 44px;
   font-weight: 500;
-  text-decoration: none;
 }
-@media (hover: hover) {
-  nav a:hover {
-    text-decoration: underline;
+@media screen {
+  .waiting {
+    opacity: 0;
+    transform: translateY(20px);
   }
+}
+.arriving {
+  transition:
+    opacity var(--dur-long) var(--ease-out),
+    transform var(--dur-long) var(--ease-out);
 }
 h2 {
   font-size: var(--text-3xl);
@@ -212,11 +243,10 @@ h3 {
   line-height: 1.4;
 }
 .try {
-  min-height: 64px;
   min-width: 12rem;
-  font-size: var(--text-xl);
 }
 .hero {
+  --scene-height: clamp(26rem, calc(100dvh - 10.5rem), 50rem);
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: calc(var(--space-xl) * 2);
@@ -235,14 +265,6 @@ h3 {
 h1 {
   font-size: clamp(3.5rem, 8vw, 6.5rem);
   line-height: 1;
-}
-.hero-picture {
-  width: 100%;
-  height: clamp(28rem, calc(100dvh - 9rem), 50rem);
-  border-radius: var(--radius-panel);
-  background: var(--color-viewer);
-  object-fit: cover;
-  object-position: bottom;
 }
 .band {
   padding-block: calc(var(--space-xl) * 2);
@@ -406,13 +428,11 @@ figcaption {
     gap: var(--space-xl);
   }
   .hero {
+    --scene-height: max(24rem, 60dvh);
     padding-block: var(--space-xl);
   }
   .hero.no-picture {
     padding-block: calc(var(--space-xl) * 2);
-  }
-  .hero-picture {
-    height: 60dvh;
   }
   .steps {
     gap: var(--space-lg);

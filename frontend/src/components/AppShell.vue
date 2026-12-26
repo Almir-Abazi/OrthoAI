@@ -5,10 +5,10 @@ import { DISCLAIMER } from '../format.js'
 <template>
   <div class="shell">
     <header class="side">
-      <RouterLink class="wordmark" to="/" aria-label="OrthoAI, introduction">OrthoAI</RouterLink>
+      <RouterLink class="wordmark quiet-link" to="/" aria-label="OrthoAI, introduction">OrthoAI</RouterLink>
       <nav aria-label="Main">
-        <RouterLink class="nav-link" to="/analyze">New analysis</RouterLink>
-        <RouterLink class="nav-link" to="/history">History</RouterLink>
+        <RouterLink class="nav-link quiet-link" to="/analyze">New analysis</RouterLink>
+        <RouterLink class="nav-link quiet-link" to="/history">History</RouterLink>
       </nav>
       <p class="disclaimer in-side">{{ DISCLAIMER }}</p>
     </header>
@@ -45,7 +45,6 @@ import { DISCLAIMER } from '../format.js'
   font-size: var(--text-xl);
   font-weight: var(--display-weight);
   letter-spacing: var(--tracking-display);
-  text-decoration: none;
 }
 nav {
   display: grid;
@@ -56,10 +55,9 @@ nav {
   align-items: center;
   min-height: 44px;
   padding-inline: var(--space-sm);
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-button);
   color: var(--color-muted);
   font-weight: 500;
-  text-decoration: none;
   white-space: nowrap;
 }
 .nav-link:active {
@@ -126,6 +124,19 @@ nav {
   }
   .main {
     padding: var(--space-md);
+  }
+}
+@media print {
+  .side,
+  .in-page {
+    display: none;
+  }
+  .shell,
+  .main {
+    display: block;
+    max-width: none;
+    min-height: 0;
+    padding: 0;
   }
 }
 </style>
