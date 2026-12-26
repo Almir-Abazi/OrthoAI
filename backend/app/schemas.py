@@ -22,6 +22,8 @@ class UploadOut(BaseModel):
     image_height: int
     duplicate_of: str | None = Field(
         None, description="id of an earlier upload with identical bytes, if any")
+    looks_like_xray: bool = True
+    input_warning: str | None = None
 
 
 class AnalyzeIn(BaseModel):
@@ -61,6 +63,9 @@ class AnalysisOut(BaseModel):
 
     gradcam_url: str | None = None
     image_url: str | None = None
+    looks_like_xray: bool = True
+    input_warning: str | None = Field(
+        None, description="set when the upload does not look like a radiograph at all")
     feedback: list[FeedbackOut] = []
     disclaimer: str
 

@@ -18,7 +18,7 @@ from .schemas import (AnalysisOut, AnalyzeIn, FeedbackIn, FeedbackOut,
 router = APIRouter()
 
 
-def _to_out(analysis: Analysis) -> AnalysisOut:
+def _to_out(analysis: Analysis, warning: str | None = None) -> AnalysisOut:
     return AnalysisOut(
         id=analysis.id,
         created_at=analysis.created_at,
@@ -39,6 +39,8 @@ def _to_out(analysis: Analysis) -> AnalysisOut:
                      if analysis.gradcam_filename else None),
         image_url=f"/analyses/{analysis.id}/image",
         feedback=[FeedbackOut.model_validate(f) for f in analysis.feedback],
+        looks_like_xray=warning is None,
+        input_warning=warning,
         disclaimer=config.DISCLAIMER,
     )
 
@@ -84,7 +86,8 @@ def upload(request: Request, file: UploadFile = File(...),
         storage.check_declared_size(request.headers.get("content-length"))
         ext = storage.check_extension(file.filename or "")
         data = storage.read_limited(file.file)
-        _, fmt, width, height = storage.decode_image(data)
+        image, fmt, width, height = storage.decode_image(data)
+        plausible, warning = storage.xray_plausibility(image)
     except storage.UploadRejected as exc:
         raise HTTPException(400, str(exc)) from exc
     finally:
@@ -108,6 +111,8 @@ def upload(request: Request, file: UploadFile = File(...),
     session.commit()
     out = UploadOut.model_validate(row)
     out.duplicate_of = earlier
+    out.looks_like_xray = plausible
+    out.input_warning = warning
     return out
 
 
@@ -126,6 +131,7 @@ def analyze(body: AnalyzeIn, session: Session = Depends(get_session)) -> Analysi
 
     with Image.open(path) as im:
         image = im.convert("RGB")
+    _, warning = storage.xray_plausibility(image)
 
     try:
         result = service.analyze(image)
@@ -153,7 +159,7 @@ def analyze(body: AnalyzeIn, session: Session = Depends(get_session)) -> Analysi
     session.commit()
 
     session.refresh(analysis)
-    return _to_out(analysis)
+    return _to_out(analysis, warning)
 
 
 @router.get("/history", response_model=HistoryOut, tags=["analysis"])

@@ -115,6 +115,8 @@ def band_stats(probs: np.ndarray, y: np.ndarray, lo: float, hi: float) -> dict:
     fn = int(((pred == 0) & (y == 1) & decided).sum())
     fp = int(((pred == 1) & (y == 0) & decided).sum())
     reviewed_pos = int((y[~decided] == 1).sum())
+    tp = int(((pred == 1) & (y == 1) & decided).sum())
+    n_pos = int((y == 1).sum())
     return {
         "lo": round(float(lo), 3),
         "hi": round(float(hi), 3),
@@ -124,12 +126,19 @@ def band_stats(probs: np.ndarray, y: np.ndarray, lo: float, hi: float) -> dict:
         "n_review": n - n_dec,
         "false_negatives_decided": fn,
         "false_positives_decided": fp,
+        "true_positives_decided": tp,
         "fractures_sent_to_review": reviewed_pos,
+        "n_positives": n_pos,
+        "missed_fraction": round(fn / n_pos, 4) if n_pos else 0.0,
+        "precision_decided": round(tp / (tp + fp), 4) if (tp + fp) else 0.0,
     }
 
 
-def pick_review_band(probs: np.ndarray, y: np.ndarray, target_accuracy: float,
-                     min_coverage: float = 0.05, step: float = 0.01) -> tuple[dict, bool]:
+def pick_review_band(probs: np.ndarray, y: np.ndarray,
+                     max_missed_fraction: float = 0.05,
+                     min_precision: float = 0.70,
+                     min_coverage: float = 0.05,
+                     step: float = 0.01) -> tuple[dict, bool]:
     grid = np.round(np.arange(0.0, 1.0 + step, step), 4)
     best = None
     for lo in grid:
@@ -137,9 +146,17 @@ def pick_review_band(probs: np.ndarray, y: np.ndarray, target_accuracy: float,
             s = band_stats(probs, y, lo, hi)
             if s["n_decided"] == 0:
                 continue
-            if s["coverage"] >= min_coverage and s["accuracy_on_decided"] >= target_accuracy:
-                if best is None or s["coverage"] > best["coverage"]:
-                    best = s
+            if s["coverage"] < min_coverage:
+                continue
+            if s["missed_fraction"] > max_missed_fraction:
+                continue
+            if s["true_positives_decided"] + s["false_positives_decided"] == 0:
+                continue
+            if s["precision_decided"] < min_precision:
+                continue
+            if best is None or (s["coverage"], -(s["hi"] - s["lo"])) > (
+                    best["coverage"], -(best["hi"] - best["lo"])):
+                best = s
     if best is not None:
         return best, True
 
@@ -199,19 +216,21 @@ def self_test() -> int:
 
     probs = np.array([0.02, 0.05, 0.08, 0.45, 0.50, 0.55, 0.92, 0.95, 0.98])
     labels = np.array([0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 1.0, 1.0])
-    s, feasible = pick_review_band(probs, labels, target_accuracy=1.0)
-    check("band reaches 100% accuracy by sending the middle to review", feasible,
+    s, feasible = pick_review_band(probs, labels, max_missed_fraction=0.0,
+                                   min_precision=1.0, min_coverage=0.05)
+    check("band hides no fracture by sending the middle to review", feasible,
           f"lo={s['lo']} hi={s['hi']} cov={s['coverage']}")
     check("the three ambiguous cases are the ones reviewed", s["n_review"] == 3,
           f"n_review={s['n_review']}")
     check("no confident miss remains", s["false_negatives_decided"] == 0)
 
-    _, feasible2 = pick_review_band(probs, labels, target_accuracy=1.01)
-    check("an unreachable target returns feasible=False", not feasible2)
+    _, feasible2 = pick_review_band(probs, labels, max_missed_fraction=0.0,
+                                    min_precision=1.01)
+    check("an unreachable precision floor returns feasible=False", not feasible2)
 
     flat = np.full(100, 0.5)
     flat_y = (np.arange(100) < 20).astype(float)
-    s_flat, feasible_flat = pick_review_band(flat, flat_y, target_accuracy=0.9)
+    s_flat, feasible_flat = pick_review_band(flat, flat_y)
     check("an uninformative model is not allowed to decide anything",
           not feasible_flat and s_flat["coverage"] == 0.0,
           f"coverage={s_flat['coverage']}")
@@ -220,10 +239,42 @@ def self_test() -> int:
 
     corner = np.concatenate([np.full(5, 0.99), np.full(195, 0.5)])
     corner_y = np.concatenate([np.ones(5), (np.arange(195) < 40).astype(float)])
-    _, feas_corner = pick_review_band(corner, corner_y, 0.99, min_coverage=0.05)
+    _, feas_corner = pick_review_band(corner, corner_y, min_coverage=0.05)
     check("a 5-image perfect corner does not count as a usable band", not feas_corner)
-    _, feas_nomin = pick_review_band(corner, corner_y, 0.99, min_coverage=0.0)
+    _, feas_nomin = pick_review_band(corner, corner_y, min_coverage=0.0)
     check("and it would have passed without the min-coverage guard", feas_nomin)
+
+    neg = np.linspace(0.00, 0.40, 830)
+    pos_found = np.linspace(0.60, 1.00, 120)
+    pos_missed = np.linspace(0.05, 0.35, 50)
+    maj = np.concatenate([neg, pos_found, pos_missed])
+    maj_y = np.concatenate([np.zeros(830), np.ones(170)])
+
+    collapsed = band_stats(maj, maj_y, 0.5, 0.5)
+    check("the old rule's zero-width band really did look good on accuracy",
+          collapsed["accuracy_on_decided"] >= 0.90 and collapsed["coverage"] == 1.0,
+          f"acc={collapsed['accuracy_on_decided']} cov={collapsed['coverage']}")
+    check("while confidently hiding 50 of 170 fractures",
+          collapsed["false_negatives_decided"] == 50
+          and collapsed["missed_fraction"] > 0.25,
+          f"missed={collapsed['missed_fraction']}")
+
+    s_maj, feas_maj = pick_review_band(maj, maj_y, max_missed_fraction=0.05,
+                                       min_precision=0.70)
+    check("the new rule finds a band on the same data", feas_maj)
+    check("and refuses to collapse it to a plain threshold", s_maj["n_review"] > 0,
+          f"n_review={s_maj['n_review']}")
+    check("confident misses are held under the 5% cap",
+          s_maj["missed_fraction"] <= 0.05,
+          f"missed={s_maj['missed_fraction']} ({s_maj['false_negatives_decided']}/170)")
+    check("confident fracture calls stay above the precision floor",
+          s_maj["precision_decided"] >= 0.70, f"precision={s_maj['precision_decided']}")
+
+    s_cry, _ = pick_review_band(maj, maj_y, max_missed_fraction=0.05, min_precision=0.70)
+    cry = band_stats(maj, maj_y, 0.0, 0.0)
+    check("the precision floor rejects a band that cries fracture at everything",
+          cry["precision_decided"] < 0.70 and s_cry["precision_decided"] >= 0.70,
+          f"cry={cry['precision_decided']} chosen={s_cry['precision_decided']}")
 
     try:
         fit_platt(rng.normal(0, 1, 50), np.ones(50))
@@ -257,8 +308,12 @@ def main() -> int:
     ap.add_argument("--batch-size", type=int, default=16)
     ap.add_argument("--workers", type=int, default=0)
     ap.add_argument("--limit", type=int, default=None)
-    ap.add_argument("--target-accuracy", type=float, default=0.90,
-                    help="required accuracy on the cases the model decides itself")
+    ap.add_argument("--max-missed-fraction", type=float, default=0.05,
+                    help="of all fractures in the split, the largest share the band may "
+                         "confidently call healthy")
+    ap.add_argument("--min-precision", type=float, default=0.70,
+                    help="of the cases the band confidently calls fractured, the smallest "
+                         "share that must really be fractured")
     ap.add_argument("--min-coverage", type=float, default=0.05,
                     help="a band must decide at least this share of cases to count")
     ap.add_argument("--bins", type=int, default=10)
@@ -311,8 +366,10 @@ def main() -> int:
     after = summarise(p_test_after, y_test)
     per_method = {k: summarise(apply_linear(z_test, a, b), y_test) for k, (a, b) in cands.items()}
 
-    band, feasible = pick_review_band(p_val_after, y_val, args.target_accuracy,
-                                      args.min_coverage)
+    band, feasible = pick_review_band(p_val_after, y_val,
+                                      max_missed_fraction=args.max_missed_fraction,
+                                      min_precision=args.min_precision,
+                                      min_coverage=args.min_coverage)
     test_band = band_stats(p_test_after, y_test, band["lo"], band["hi"])
 
     print("\n--- CALIBRATION (fitted on val, metrics on test) ---")
@@ -335,19 +392,22 @@ def main() -> int:
             print(f"    {b['bin']}  n={b['n']:>4}  said {b['mean_predicted']:.3f}  "
                   f"was {b['observed_rate']:.3f}")
 
-    print(f"\n--- REVIEW BAND (chosen on val, target accuracy {args.target_accuracy}, "
-          f"min coverage {args.min_coverage}) ---")
+    print(f"\n--- REVIEW BAND (chosen on val: at most {args.max_missed_fraction:.0%} of "
+          f"fractures confidently missed, confident fracture calls at least "
+          f"{args.min_precision:.0%} precise, min coverage {args.min_coverage}) ---")
     if not feasible:
-        print(f"  !! no band reaches {args.target_accuracy} on val, so the model decides "
-              "nothing and every case goes to a doctor. Lower --target-accuracy to trade "
-              "safety for coverage.")
+        print("  !! no band on val meets both conditions, so the model decides nothing and "
+              "every case goes to a doctor. Raise --max-missed-fraction or lower "
+              "--min-precision to trade safety for coverage.")
     print(f"  band                        <{band['lo']:.2f} = no fracture, "
           f">{band['hi']:.2f} = fracture, between = needs doctor review")
-    for label, s in (("val ", band), ("test", test_band)):
-        print(f"  {label}: decides {s['coverage'] * 100:5.1f}% of cases, "
-              f"accuracy {s['accuracy_on_decided']:.4f} on those, "
-              f"{s['n_review']} sent to review, "
-              f"{s['false_negatives_decided']} confident miss(es)")
+    for label, st in (("val ", band), ("test", test_band)):
+        print(f"  {label}: decides {st['coverage'] * 100:5.1f}%, "
+              f"accuracy {st['accuracy_on_decided']:.4f} on those, "
+              f"{st['n_review']:>3} to review, "
+              f"{st['false_negatives_decided']:>2} of {st['n_positives']} fractures missed "
+              f"({st['missed_fraction']:.1%}), "
+              f"precision {st['precision_decided']:.4f}")
 
     args.out.mkdir(parents=True, exist_ok=True)
     report = {
@@ -358,7 +418,9 @@ def main() -> int:
         "platt": {"a": round(a_platt, 4), "b": round(b_platt, 4)},
         "val_nll_by_method": {k: round(v, 4) for k, v in val_nll.items()},
         "test_by_method": per_method,
-        "target_accuracy": args.target_accuracy,
+        "band_criterion": "max_missed_fraction + min_precision, chosen on val",
+        "max_missed_fraction": args.max_missed_fraction,
+        "min_precision": args.min_precision,
         "min_coverage": args.min_coverage,
         "band_feasible_on_val": feasible,
         "test_before_calibration": before,

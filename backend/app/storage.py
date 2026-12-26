@@ -96,3 +96,25 @@ def store_bytes(data: bytes, name: str) -> str:
 
 def sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
+
+
+XRAY_MAX_SATURATION = 0.05
+
+
+def mean_saturation(image: "Image.Image") -> float:
+    import numpy as np
+
+    arr = np.asarray(image.convert("RGB").resize((128, 128)), dtype=np.float32)
+    mx = arr.max(axis=2)
+    mn = arr.min(axis=2)
+    return float(np.mean(np.where(mx > 0, (mx - mn) / np.maximum(mx, 1e-6), 0.0)))
+
+
+def xray_plausibility(image: "Image.Image") -> tuple[bool, str | None]:
+    sat = mean_saturation(image)
+    if sat > XRAY_MAX_SATURATION:
+        return False, (
+            f"This looks like a colour photograph (saturation {sat:.2f}), not a "
+            "radiograph. The result below is almost certainly meaningless."
+        )
+    return True, None

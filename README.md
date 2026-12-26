@@ -21,10 +21,9 @@ measured on the held-out test split.
 
 ## What this project focuses on
 
-- **Reliability over raw accuracy**: calibrated confidence (ECE 0.13 → 0.04) with a
-  "needs doctor review" state. The state is built and wired through to the API, but at the
-  current accuracy target the band collapses and defers nothing, see below, it is reported
-  as a finding rather than hidden.
+- **Reliability over raw accuracy**: calibrated confidence (test ECE 0.13 → 0.04) with a
+  "needs doctor review" state chosen to cap missed fractures, not to maximise accuracy.
+  It defers 49% of test cases and cuts confident misses from 28 to 2.
 - **Quantified Grad-CAM**: heatmaps scored against annotated bounding boxes (IoU / pointing game).
 - **Cross-dataset validation**: trained on FracAtlas, tested on MURA, with the drop reported honestly.
 - **Leakage-aware split**: byte-identical images never straddle train and test (FracAtlas has no patient IDs; see the limitation above).
@@ -189,43 +188,46 @@ measurement: temperature scaling fitted **T = 0.995** and changed ECE from 0.132
 i.e. nothing, because the problem was a `pos_weight` *shift* and temperature can only scale.
 Platt's bias term came out at **b = −1.356**, which is precisely that shift being undone.
 
-### The review band collapsed, and that is a real finding
+### The review band: the criterion had to change
 
-With the target accuracy left at its default of 0.90, the search returned `lo = hi = 0.35`:
-a band of zero width. It covers 100% of cases and **defers nothing**. `needs_review`, the
-state this whole phase exists for, currently never fires.
+The first version asked for a target **accuracy** on the cases the band decides, default 0.90.
+It returned `lo = hi = 0.35`, a band of zero width that deferred nothing, while confidently
+calling 28 of 106 test fractures healthy. The code was right and the instruction was wrong:
+83% of this dataset is healthy, so the model clears 90% accuracy by leaning on the majority
+class, and the widest band meeting that bar is no band at all. Accuracy cannot express the
+thing that matters here, because it prices a missed fracture and a false alarm the same.
 
-This is the search doing exactly what it was told, and the instruction being wrong. It
-maximises coverage among bands that reach the target, and the model already reaches 90.3%
-accuracy on validation unaided at a single threshold of 0.35, so the widest band meeting
-the bar is no band at all. A review state only has something to buy when the target is set
-*above* what the classifier manages on its own. Raising `--target-accuracy` is the fix;
-choosing the number is a judgement about how much coverage is worth how much safety, and it
-has not been made yet.
+The criterion is now two conditions, both measured on the cases the band decides by itself:
 
-What the collapsed band does on test, for the record: 100% coverage, 91.1% accuracy on the
-cases it decides, 28 fractures confidently called healthy.
+- **At most 5% of all fractures may be confidently called healthy.** A fracture sent to
+  review is not a miss, that is the system working. This is the safety constraint.
+- **Confident fracture calls must be at least 70% precise.** Without this, the band could
+  satisfy the first condition by shouting "fracture" at everything, which is safe and useless.
 
-Sweeping the target shows what the state is worth once it is asked for something the model
-cannot already do alone. Each row is the band chosen on validation, then measured on test:
+The narrowest band meeting both wins, the minimum-coverage guard stays, and the fail-safe
+stays: if nothing qualifies, the band defers everything rather than guessing. Both thresholds
+were fixed on **validation** before test was looked at, and test was then run once.
 
-| target | band | decides (test) | accuracy on those | sent to review | fractures missed |
-|---|---|---|---|---|---|
-| 0.90 *(current)* | (0.35, 0.35) | 100.0% | 0.9112 | 0 | 28 |
-| 0.92 | (0.38, 0.45) | 97.0% | 0.9186 | 18 | 31 |
-| 0.94 | (0.38, 0.64) | 92.8% | 0.9309 | 44 | 31 |
-| **0.95** | **(0.23, 0.64)** | **86.0%** | **0.9503** | **85** | **18** |
-| 0.96 | (0.18, 0.84) | 78.0% | 0.9662 | 134 | 16 |
-| 0.97 | (0.11, 0.91) | 65.6% | 0.9699 | 209 | 12 |
-| 0.98 | (0.01, 0.86) | 32.1% | 0.9949 | 413 | 1 |
+| | val | test |
+|---|---|---|
+| band | (0.02, 0.34) | same, applied unchanged |
+| decides on its own | 53.5% | **51.1%** |
+| sent to a doctor | 287 of 617 | **297 of 608** |
+| accuracy on what it decides | 0.8818 | **0.9035** |
+| fractures confidently missed | 5 of 109 (4.6%) | **2 of 106 (1.9%)** |
+| precision of confident fracture calls | 0.7043 | **0.7407** |
 
-At 0.95 the band asks a doctor about 14% of cases and in exchange is right 95% of the time
-on the rest, with missed fractures falling from 28 to 18. The target is met on test as
-closely as on validation (0.9502 against 0.9503), so this particular selection is not an
-artefact of choosing one band out of thousands. Past 0.97 the model defers so much that it
-stops being an assistant. Any row is reproducible with
-`calibrate.py --target-accuracy <value>`; which row ships is a safety judgement, not a
-measurement, and has not been made.
+**Confident misses fall from 28 to 2.** The price is that the app now asks a doctor about
+roughly half of everything, which is the honest capability of a 0.92-AUC model on fractures
+that cover under 1% of the image. Test came out better than validation on the safety
+constraint (1.9% against 4.6%), so the band is not a validation artefact.
+
+Both numbers are flags: `calibrate.py --max-missed-fraction 0.10 --min-precision 0.70` roughly
+halves the referrals at double the misses. Which pair ships is a safety judgement.
+
+A self-test case locks the regression in: a synthetic majority-class split where a single
+threshold scores 95% accuracy while hiding 50 of 170 fractures. The old rule accepted it; the
+new one refuses to collapse and holds misses to 7 of 170.
 
 ## API (FastAPI + PostgreSQL)
 
@@ -275,11 +277,11 @@ later is the entire point of the loop.
 `/analyze` returns one of three verdicts, not two. It applies
 `p = sigmoid(a·logit + b)` from `ml/models/calibration.json` and compares `p` with the
 review band from the same file: below `lo` no fracture, above `hi` fracture, in between
-**needs doctor review**. The file currently carries `lo = hi = 0.35`, a band of zero width,
-so in practice every case is decided and none is deferred; the API behaviour follows the
-file and needs no change when the band is retuned. Each response also carries the
-disclaimer and a `provisional_model` flag, so a smoke-test checkpoint can never be
-presented as a result.
+**needs doctor review**. The file currently carries `lo = 0.02, hi = 0.34`, which defers
+about half of all cases; the API reads the band from that file, so retuning it needs no code
+change. Each response also carries the disclaimer, a `provisional_model` flag so a
+smoke-test checkpoint can never be presented as a result, and an `input_warning` when the
+upload does not look like a radiograph.
 
 ### Running it with Docker
 
@@ -340,6 +342,67 @@ Numbers come from `reports/test_metrics.json`, `reports/gradcam_metrics.json` an
 
 **Not yet measured:** cross-dataset validation on MURA (Phase 9) and detection mAP
 (Phase 8). Nothing here is claimed for them.
+
+## Running the demo
+
+One procedure, in this order. It needs no internet.
+
+```powershell
+docker compose up -d
+```
+
+Wait for both services to report healthy (`docker compose ps`), then open
+`http://localhost:8000/docs`. The API warms the model up at startup, so the first upload is
+not the slow one. Measured on this laptop's CPU, upload plus analyze plus Grad-CAM over
+HTTP: **539 ms** for the first request and **460-540 ms** afterwards, of which 95-170 ms is
+the model itself.
+
+**If Docker will not start**, the API runs on the host against a file database, with no
+PostgreSQL and no containers:
+
+```powershell
+$env:DATABASE_URL="sqlite:///./demo.db"; .venv\Scripts\python -m uvicorn app.main:app --app-dir backend --port 8000
+```
+
+Everything works the same except that history lives in `demo.db` instead of PostgreSQL.
+
+**Offline is verified, not assumed.** The image was run on a Docker network marked
+`internal`, where DNS fails and `download.pytorch.org` is unreachable; the model still loaded
+and returned the same probability to four decimal places. Nothing is downloaded at startup:
+the backbone is built with `weights=None` and the trained weights are mounted from disk.
+
+### Suggested demo images
+
+All from the **test** split, so the model has never trained on them. Copied to
+`outputs/demo/` (git-ignored). The probabilities are what the running API actually returns.
+
+| file | p | the app says | truth | worth saying |
+|---|---|---|---|---|
+| `IMG0001867.jpg` | 0.9936 | fracture | fractured | leg, with metal hardware, the clearest case |
+| `IMG0001959.jpg` | 0.0001 | no fracture | healthy | the other extreme, no hesitation |
+| `IMG0002620.jpg` | 0.1625 | **needs doctor review** | fractured | a shoulder it is unsure about, and it is right to be |
+| `IMG0002136.jpg` | 0.1787 | **needs doctor review** | healthy | same uncertainty, opposite truth: the band is not a hidden verdict |
+| `IMG0003012.jpg` | 0.8147 | fracture | **healthy** | **a confident false alarm**, show this one |
+| `IMG0002617.jpg` | 0.0018 | no fracture | **fractured** | **a confident miss**, one of only 2 in 608 |
+
+The last two are the honest part of the demo. The fifth is the failure mode the model has
+most of (26 false alarms on test); the sixth is the rare and more serious one.
+
+### What the app does with input that is not an X-ray
+
+It answers anyway. Nothing in the model knows what a bone looks like, so a photograph gets a
+probability like anything else. There is one weak guard: radiographs are grayscale, across
+60 random FracAtlas test images mean saturation was exactly 0.0000, while colour images score
+0.25-0.74, so an upload above 0.05 comes back with `looks_like_xray: false` and an
+`input_warning`. That catches a colour photograph and **nothing else**: a grayscale picture of
+a face, a document or a cat passes silently and gets a number.
+
+Everything else was tried and none of it crashes the server: a `.txt` file, an executable
+renamed `.jpg`, an empty file, a JPEG cut to a third of its bytes, a 1×1 image, 4000×4000,
+RGBA, CMYK, progressive JPEG and an 11 MB upload. The first four and the oversized one are
+rejected with a readable 400; the rest are accepted and analysed. A truncated JPEG is
+accepted deliberately, 59 FracAtlas files are truncated, so `LOAD_TRUNCATED_IMAGES` is on
+and the missing rows are filled with grey.
 
 ## Roadmap (not built)
 

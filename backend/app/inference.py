@@ -8,10 +8,14 @@ import threading
 import time
 from pathlib import Path
 
+import logging
+
 import torch
 from PIL import Image
 
 from . import config
+
+log = logging.getLogger("orthoai")
 
 _ML_SRC = config.ROOT / "ml" / "src"
 if str(_ML_SRC) not in sys.path:
@@ -69,6 +73,7 @@ class ModelService:
             self.provisional = bool(is_smoke_run(ck_args)) or bool(
                 self.calibration.get("smoke_model"))
             self.error = None
+            self.warm_up()
         except Exception as exc:
             self.model = None
             self.error = f"{type(exc).__name__}: {exc}"
@@ -89,6 +94,16 @@ class ModelService:
             "smoke_model": bool(data.get("smoke_model", False)),
             "source": str(path),
         }
+
+    def warm_up(self) -> int:
+        from PIL import Image
+        started = time.perf_counter()
+        try:
+            self.analyze(Image.new("RGB", (self.size, self.size), (127, 127, 127)))
+        except Exception as exc:
+            log.warning("warm-up pass failed, first request will be slower: %s", exc)
+            return 0
+        return int((time.perf_counter() - started) * 1000)
 
     @property
     def ready(self) -> bool:
