@@ -27,3 +27,29 @@ def get_session() -> Iterator[Session]:
         yield session
     finally:
         session.close()
+
+
+def add_missing_columns(log=None) -> list[str]:
+    from sqlalchemy import inspect, text
+
+    from .models import Base
+
+    added = []
+    inspector = inspect(engine)
+    existing_tables = set(inspector.get_table_names())
+    with engine.begin() as conn:
+        for table in Base.metadata.sorted_tables:
+            if table.name not in existing_tables:
+                continue
+            have = {c["name"] for c in inspector.get_columns(table.name)}
+            for column in table.columns:
+                if column.name in have:
+                    continue
+                ddl = f"{column.name} {column.type.compile(engine.dialect)}"
+                if column.server_default is not None:
+                    ddl += f" DEFAULT {column.server_default.arg.text}"
+                conn.execute(text(f"ALTER TABLE {table.name} ADD COLUMN {ddl}"))
+                added.append(f"{table.name}.{column.name}")
+                if log:
+                    log.info("added missing column %s.%s", table.name, column.name)
+    return added

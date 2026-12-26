@@ -27,6 +27,10 @@ const verdict = computed(() => verdictOf(props.analysis))
   background: var(--color-clear-soft);
   color: var(--color-clear);
 }
+.plain {
+  background: var(--color-panel-2);
+  color: var(--color-muted);
+}
 .review {
   background: var(--color-review-soft);
   color: var(--color-review);

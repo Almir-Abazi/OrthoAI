@@ -13,6 +13,7 @@ function messageFrom(body, status) {
   const detail = body?.detail
   if (typeof detail === 'string') return detail
   if (Array.isArray(detail) && detail.length) return detail.map((d) => d.msg).join('; ')
+  if (status === 413) return 'The file is too large. The limit is 10 MB.'
   if (status >= 502) return 'The analysis service is not reachable. Check that the API is running.'
   return `The request failed (${status}).`
 }

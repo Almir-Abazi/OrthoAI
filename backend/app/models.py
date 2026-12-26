@@ -4,7 +4,7 @@ import uuid
 from datetime import datetime, timezone
 
 from sqlalchemy import (Boolean, DateTime, Float, ForeignKey, Integer, String,
-                        Text, func)
+                        Text, func, text)
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
@@ -34,6 +34,10 @@ class Upload(Base):
     sha256: Mapped[str] = mapped_column(String(64), index=True)
     image_width: Mapped[int] = mapped_column(Integer)
     image_height: Mapped[int] = mapped_column(Integer)
+
+    looks_like_xray: Mapped[bool] = mapped_column(Boolean, default=True,
+                                                  server_default=text("true"))
+    input_warning: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     analyses: Mapped[list["Analysis"]] = relationship(
         back_populates="upload", cascade="all, delete-orphan")

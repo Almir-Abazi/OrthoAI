@@ -7,10 +7,10 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from . import config
-from .db import engine
+from .db import add_missing_columns, engine
 from .inference import service
 from .models import Base
-from .routes import router
+from .routes import backfill_xray_flags, router
 
 log = logging.getLogger("orthoai")
 
@@ -20,7 +20,12 @@ async def lifespan(app: FastAPI):
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
 
     Base.metadata.create_all(engine)
+    added = add_missing_columns(log)
     log.info("database ready: %s", engine.url.render_as_string(hide_password=True))
+    if added:
+        filled = backfill_xray_flags(log)
+        log.info("schema updated (%s); backfilled %d existing upload(s)",
+                 ", ".join(added), filled)
 
     config.UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
     service.load()

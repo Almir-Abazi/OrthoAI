@@ -18,7 +18,7 @@ from .schemas import (AnalysisOut, AnalyzeIn, FeedbackIn, FeedbackOut,
 router = APIRouter()
 
 
-def _to_out(analysis: Analysis, warning: str | None = None) -> AnalysisOut:
+def _to_out(analysis: Analysis) -> AnalysisOut:
     return AnalysisOut(
         id=analysis.id,
         created_at=analysis.created_at,
@@ -39,8 +39,8 @@ def _to_out(analysis: Analysis, warning: str | None = None) -> AnalysisOut:
                      if analysis.gradcam_filename else None),
         image_url=f"/analyses/{analysis.id}/image",
         feedback=[FeedbackOut.model_validate(f) for f in analysis.feedback],
-        looks_like_xray=warning is None,
-        input_warning=warning,
+        looks_like_xray=analysis.upload.looks_like_xray,
+        input_warning=analysis.upload.input_warning,
         disclaimer=config.DISCLAIMER,
     )
 
@@ -62,6 +62,34 @@ def _serve(filename: str | None, media_type: str, missing: str) -> FileResponse:
     if not path.exists():
         raise HTTPException(404, f"{missing} (the stored file is gone)")
     return FileResponse(path, media_type=media_type)
+
+
+def backfill_xray_flags(log=None, limit: int = 5000) -> int:
+    from PIL import Image
+
+    from .db import SessionLocal
+
+    filled = 0
+    with SessionLocal() as session:
+        rows = session.scalars(
+            select(Upload).where(Upload.input_warning.is_(None)).limit(limit)).all()
+        for row in rows:
+            path = config.UPLOAD_DIR / row.stored_filename
+            if not path.exists():
+                continue
+            try:
+                with Image.open(path) as im:
+                    plausible, warning = storage.xray_plausibility(im.convert("RGB"))
+            except Exception as exc:
+                if log:
+                    log.warning("backfill skipped %s: %s", row.id, exc)
+                continue
+            if not plausible:
+                row.looks_like_xray = False
+                row.input_warning = warning
+                filled += 1
+        session.commit()
+    return filled
 
 
 @router.get("/health", response_model=HealthOut, tags=["meta"])
@@ -106,13 +134,13 @@ def upload(request: Request, file: UploadFile = File(...),
         sha256=digest,
         image_width=width,
         image_height=height,
+        looks_like_xray=plausible,
+        input_warning=warning,
     )
     session.add(row)
     session.commit()
     out = UploadOut.model_validate(row)
     out.duplicate_of = earlier
-    out.looks_like_xray = plausible
-    out.input_warning = warning
     return out
 
 
@@ -131,7 +159,6 @@ def analyze(body: AnalyzeIn, session: Session = Depends(get_session)) -> Analysi
 
     with Image.open(path) as im:
         image = im.convert("RGB")
-    _, warning = storage.xray_plausibility(image)
 
     try:
         result = service.analyze(image)
@@ -159,7 +186,7 @@ def analyze(body: AnalyzeIn, session: Session = Depends(get_session)) -> Analysi
     session.commit()
 
     session.refresh(analysis)
-    return _to_out(analysis, warning)
+    return _to_out(analysis)
 
 
 @router.get("/history", response_model=HistoryOut, tags=["analysis"])

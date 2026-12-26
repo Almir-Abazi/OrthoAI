@@ -113,7 +113,10 @@ const feedbackOf = (item) => {
             <td class="image">
               <RouterLink :to="{ name: 'new', query: { analysis: item.id } }">{{ item.original_filename }}</RouterLink>
             </td>
-            <td><VerdictTag :analysis="item" /></td>
+            <td>
+              <VerdictTag :analysis="item" />
+              <span v-if="!item.looks_like_xray" class="not-xray">Does not look like an X-ray</span>
+            </td>
             <td class="num" data-label="Chance of fracture">{{ percent(item.probability) }}</td>
             <td data-label="Doctor feedback">{{ feedbackOf(item) }}</td>
             <td data-label="Analyzed">{{ dateTime(item.created_at) }}</td>
@@ -176,6 +179,12 @@ td {
 .image {
   max-width: 18rem;
   overflow-wrap: anywhere;
+  font-weight: 600;
+}
+.not-xray {
+  display: block;
+  margin-top: var(--space-2xs);
+  color: var(--color-fracture);
   font-weight: 600;
 }
 tbody tr {

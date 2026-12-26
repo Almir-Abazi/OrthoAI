@@ -14,6 +14,7 @@ const rows = computed(() => {
   return [
     ['Image', a.original_filename],
     ['Analyzed', dateTime(a.created_at)],
+    ...(a.looks_like_xray ? [] : [['Warning', a.input_warning]]),
     ['Finding', `${verdict.label}. ${verdict.explain}`],
     ['Estimated chance of a fracture', percent(a.probability)],
     ['Model', `DenseNet121 (${model}${epoch}), answered in ${a.inference_ms} ms`],

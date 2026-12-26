@@ -10,6 +10,10 @@ const verdict = computed(() => verdictOf(props.analysis))
 
 <template>
   <section class="panel result" aria-label="Result">
+    <div v-if="!analysis.looks_like_xray" class="notice notice-error not-xray" role="alert">
+      <h2>This does not look like an X-ray</h2>
+      <p>{{ analysis.input_warning }}</p>
+    </div>
     <div class="state" :class="verdict.tone">
       <h2 class="verdict">{{ verdict.label }}</h2>
       <p>{{ verdict.explain }}</p>
@@ -36,6 +40,20 @@ const verdict = computed(() => verdictOf(props.analysis))
 .verdict {
   font-size: var(--text-3xl);
   line-height: 1.1;
+}
+.not-xray {
+  gap: var(--space-xs);
+}
+.not-xray h2 {
+  color: var(--color-fracture);
+  font-size: var(--text-2xl);
+}
+.plain {
+  background: var(--color-panel-2);
+}
+.plain .verdict {
+  color: var(--color-muted);
+  font-size: var(--text-xl);
 }
 .fracture {
   background: var(--color-fracture-soft);

@@ -9,8 +9,8 @@ preliminary report.
 
 ## Status
 
-Phases 1-6 of 10, dataset, split, classifier, quantified Grad-CAM, calibration with a review
-state, and the FastAPI + PostgreSQL backend. The classifier is trained and the numbers below are
+Phases 1-7 of 10, dataset, split, classifier, quantified Grad-CAM, calibration with a review
+state, the FastAPI + PostgreSQL backend, and the Vue page on top of it. The classifier is trained and the numbers below are
 measured on the held-out test split.
 
 **Dataset:** FracAtlas, 4,083 X-rays, 719 fractured / 3,364 non-fractured (1:4.7), 924 annotated bounding boxes with segmentation masks.
@@ -287,13 +287,19 @@ upload does not look like a radiograph.
 
 ```bash
 cp .env.example .env        # then set POSTGRES_PASSWORD
-docker compose up --build   # api on :8000, postgres on :5432
+docker compose up -d        # page on :8080, api on :8000, postgres on :5432
 ```
 
 `ml/models` is mounted read-only rather than copied into the image, the weights are not in
 the repository, so the container uses whatever checkpoint is on the host. torch is
 installed from the CPU wheel index; the default PyPI wheel pulls about 2 GB of CUDA
-libraries the image can never use. The frontend joins this file in Phase 7.
+libraries the image can never use.
+
+The first start builds the images and needs the internet; after a code change add `--build`.
+`web` is the built Vue page served by nginx, which also passes `/api/` on to the API, so the
+browser only ever talks to one address. To work on the page itself, run
+`npm --prefix frontend install` once and then `npm --prefix frontend run dev`
+(`http://localhost:5173`, same API).
 
 ## Results
 
@@ -351,30 +357,40 @@ One procedure, in this order. It needs no internet.
 docker compose up -d
 ```
 
-Wait for both services to report healthy (`docker compose ps`), then open
-`http://localhost:8000/docs`. The API warms the model up at startup, so the first upload is
-not the slow one. Measured on this laptop's CPU, upload plus analyze plus Grad-CAM over
+Then open **`http://localhost:8080`**, choose or drop an X-ray and press **Analyze**. The
+command returns only once the API is healthy, so the page is usable straight away; a start
+with the images already built took 12 seconds. The API warms the model up at startup, so the
+first upload is not the slow one. Measured on this laptop's CPU, upload plus analyze plus Grad-CAM over
 HTTP: **539 ms** for the first request and **460-540 ms** afterwards, of which 95-170 ms is
 the model itself.
 
-**If Docker will not start**, the API runs on the host against a file database, with no
-PostgreSQL and no containers:
+**If Docker will not start**, the API and the page run on the host against a file database,
+with no PostgreSQL and no containers. Two terminals, both in the repository root:
 
 ```powershell
-$env:DATABASE_URL="sqlite:///./demo.db"; .venv\Scripts\python -m uvicorn app.main:app --app-dir backend --port 8000
+$env:DATABASE_URL="sqlite:///./data/demo.db"; .venv\Scripts\python -m uvicorn app.main:app --app-dir backend --port 8000
 ```
 
-Everything works the same except that history lives in `demo.db` instead of PostgreSQL.
+```powershell
+npm --prefix frontend run dev
+```
+
+Then open `http://localhost:5173`. This needs `frontend/node_modules`, so run
+`npm --prefix frontend install` once while there is internet. Everything works the same
+except that history lives in `data/demo.db` instead of PostgreSQL.
 
 **Offline is verified, not assumed.** The image was run on a Docker network marked
 `internal`, where DNS fails and `download.pytorch.org` is unreachable; the model still loaded
 and returned the same probability to four decimal places. Nothing is downloaded at startup:
 the backbone is built with `weights=None` and the trained weights are mounted from disk.
+The page carries its own fonts: across a full run of the six images below, the browser made
+no request to any address other than `localhost:8080`.
 
 ### Suggested demo images
 
 All from the **test** split, so the model has never trained on them. Copied to
-`outputs/demo/` (git-ignored). The probabilities are what the running API actually returns.
+`outputs/demo/` (git-ignored). The probabilities are what the running API actually returns;
+the page rounds them, and shows the extremes as `>99%` and `<1%`.
 
 | file | p | the app says | truth | worth saying |
 |---|---|---|---|---|
@@ -394,12 +410,14 @@ It answers anyway. Nothing in the model knows what a bone looks like, so a photo
 probability like anything else. There is one weak guard: radiographs are grayscale, across
 60 random FracAtlas test images mean saturation was exactly 0.0000, while colour images score
 0.25-0.74, so an upload above 0.05 comes back with `looks_like_xray: false` and an
-`input_warning`. That catches a colour photograph and **nothing else**: a grayscale picture of
-a face, a document or a cat passes silently and gets a number.
+`input_warning`, and the page says so above a greyed-out answer. The flag is stored with the
+upload, so the history marks the case too. The check catches a colour photograph and
+**nothing else**: a grayscale picture of a face, a document or a cat passes silently and gets
+a number.
 
 Everything else was tried and none of it crashes the server: a `.txt` file, an executable
 renamed `.jpg`, an empty file, a JPEG cut to a third of its bytes, a 1×1 image, 4000×4000,
-RGBA, CMYK, progressive JPEG and an 11 MB upload. The first four and the oversized one are
+RGBA, CMYK, progressive JPEG and an 11 MB upload. The first three and the oversized one are
 rejected with a readable 400; the rest are accepted and analysed. A truncated JPEG is
 accepted deliberately, 59 FracAtlas files are truncated, so `LOAD_TRUNCATED_IMAGES` is on
 and the missing rows are filled with grey.

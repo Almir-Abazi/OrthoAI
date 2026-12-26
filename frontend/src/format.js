@@ -25,8 +25,12 @@ const PROVISIONAL = {
   explain: 'This answer comes from an unfinished test model. Do not read it as a result.',
 }
 
-export const verdictOf = (analysis) =>
-  analysis.provisional_model ? PROVISIONAL : VERDICTS[analysis.verdict]
+export function verdictOf(analysis) {
+  if (analysis.provisional_model) return PROVISIONAL
+  const verdict = VERDICTS[analysis.verdict]
+  if (analysis.looks_like_xray) return verdict
+  return { ...verdict, tone: 'plain', explain: 'Do not trust this answer: the picture does not look like an X-ray.' }
+}
 
 export function percent(p) {
   if (p > 0 && p < 0.01) return '<1%'
