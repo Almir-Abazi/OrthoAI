@@ -12,7 +12,7 @@ IMAGENET_MEAN = [0.485, 0.456, 0.406]
 IMAGENET_STD = [0.229, 0.224, 0.225]
 
 
-def build_transforms(size: int = 384, train: bool = False):
+def build_transforms(size: int = 384, train: bool = False, strong: bool = False):
     common = [
         transforms.Resize((size, size)),
         transforms.ToTensor(),
@@ -20,6 +20,18 @@ def build_transforms(size: int = 384, train: bool = False):
     ]
     if not train:
         return transforms.Compose(common)
+    if strong:
+        return transforms.Compose(
+            [
+                transforms.Resize((size, size)),
+                transforms.RandomHorizontalFlip(p=0.5),
+                transforms.RandomAffine(degrees=15, translate=(0.06, 0.06), scale=(0.9, 1.15)),
+                transforms.ColorJitter(brightness=0.3, contrast=0.4),
+                transforms.RandomApply([transforms.GaussianBlur(3, sigma=(0.1, 1.0))], p=0.2),
+                transforms.ToTensor(),
+                transforms.Normalize(IMAGENET_MEAN, IMAGENET_STD),
+            ]
+        )
     return transforms.Compose(
         [
             transforms.Resize((size, size)),
@@ -34,9 +46,9 @@ def build_transforms(size: int = 384, train: bool = False):
 
 class FracAtlasDataset(Dataset):
     def __init__(self, split_csv: Path, data_root: Path, size: int = 384,
-                 train: bool = False, limit: int | None = None):
+                 train: bool = False, limit: int | None = None, strong: bool = False):
         self.data_root = Path(data_root)
-        self.tf = build_transforms(size, train)
+        self.tf = build_transforms(size, train, strong)
         with Path(split_csv).open(newline="", encoding="utf-8") as fh:
             self.rows = list(csv.DictReader(fh))
         if limit:

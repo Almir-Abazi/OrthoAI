@@ -52,7 +52,7 @@ def evaluate(model: nn.Module, loader: DataLoader, device: torch.device,
 
 
 def save_checkpoint(path: Path, epoch: int, model: nn.Module, optimizer, scheduler,
-                    best: float, args: argparse.Namespace) -> None:
+                    best: float, args: argparse.Namespace, ema=None) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".tmp")
     torch.save(
@@ -63,6 +63,7 @@ def save_checkpoint(path: Path, epoch: int, model: nn.Module, optimizer, schedul
             "scheduler": scheduler.state_dict() if scheduler else None,
             "best_val_auc": best,
             "args": portable_args(args),
+            **({"ema": ema.state_dict()} if ema else {}),
         },
         tmp,
     )
@@ -82,6 +83,12 @@ def main() -> int:
     ap.add_argument("--lr-finetune", type=float, default=1e-4)
     ap.add_argument("--weight-decay", type=float, default=1e-4)
     ap.add_argument("--workers", type=int, default=2)
+    ap.add_argument("--strong-aug", action="store_true", help="see dataset.build_transforms")
+    ap.add_argument("--ema", type=float, default=0.0,
+                    help="weight-averaging decay per step, e.g. 0.998; 0 turns it off")
+    ap.add_argument("--patience", type=int, default=0,
+                    help="stop after this many epochs without a better val AUC; 0 never stops")
+    ap.add_argument("--seed", type=int, default=None)
     ap.add_argument("--limit", type=int, default=None, help="smoke test: cap images per split")
     ap.add_argument("--resume", action="store_true")
     ap.add_argument("--no-pretrained", action="store_true")
@@ -93,6 +100,8 @@ def main() -> int:
     ap.add_argument("--run-name", default=None)
     ap.add_argument("--note", default="", help="one line on what changed in this run")
     args = ap.parse_args()
+    if args.seed is not None:
+        torch.manual_seed(args.seed)
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     args.out.mkdir(parents=True, exist_ok=True)
@@ -101,7 +110,7 @@ def main() -> int:
     log_path = args.out / "train_log.jsonl"
 
     train_ds = FracAtlasDataset(args.splits / "train.csv", args.data_root, args.size,
-                                train=True, limit=args.limit)
+                                train=True, limit=args.limit, strong=args.strong_aug)
     val_ds = FracAtlasDataset(args.splits / "val.csv", args.data_root, args.size,
                               train=False, limit=args.limit)
     print(f"device: {device}")
@@ -124,8 +133,14 @@ def main() -> int:
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=max(1, args.epochs))
     scaler = torch.amp.GradScaler("cuda", enabled=device.type == "cuda")
 
+    ema = None
+    if args.ema:
+        from torch.optim.swa_utils import AveragedModel, get_ema_multi_avg_fn
+        ema = AveragedModel(model, multi_avg_fn=get_ema_multi_avg_fn(args.ema), use_buffers=True)
+
     start_epoch = 0
     best_val_auc = 0.0
+    since_best = 0
     if args.resume and ckpt_path.exists():
         ck = torch.load(ckpt_path, map_location=device, weights_only=False)
         model.load_state_dict(ck["model"])
@@ -134,6 +149,8 @@ def main() -> int:
             scheduler.load_state_dict(ck["scheduler"])
         start_epoch = ck["epoch"] + 1
         best_val_auc = ck.get("best_val_auc", 0.0)
+        if ema and "ema" in ck:
+            ema.load_state_dict(ck["ema"])
         print(f"resumed from epoch {ck['epoch']} (best val AUC {best_val_auc:.4f})")
 
     mlflow = None
@@ -173,6 +190,8 @@ def main() -> int:
             scaler.scale(loss).backward()
             scaler.step(optimizer)
             scaler.update()
+            if ema:
+                ema.update_parameters(model)
             running += loss.item() * len(labels)
             seen += len(labels)
             if i % 20 == 0 or i == len(train_loader):
@@ -181,7 +200,8 @@ def main() -> int:
 
         scheduler.step()
         train_loss = running / max(1, seen)
-        val_metrics, _, _ = evaluate(model, val_loader, device, criterion)
+        served = ema.module if ema else model
+        val_metrics, _, _ = evaluate(served, val_loader, device, criterion)
         took = time.time() - t0
 
         row = {
@@ -211,10 +231,16 @@ def main() -> int:
 
         if val_metrics["auc"] == val_metrics["auc"] and val_metrics["auc"] > best_val_auc:
             best_val_auc = val_metrics["auc"]
-            torch.save({"model": model.state_dict(), "args": portable_args(args),
+            since_best = 0
+            torch.save({"model": served.state_dict(), "args": portable_args(args),
                         "epoch": epoch, "val": val_metrics}, best_path)
             print(f"  new best val AUC {best_val_auc:.4f} -> {best_path}")
-        save_checkpoint(ckpt_path, epoch, model, optimizer, scheduler, best_val_auc, args)
+        else:
+            since_best += 1
+        save_checkpoint(ckpt_path, epoch, model, optimizer, scheduler, best_val_auc, args, ema)
+        if args.patience and since_best >= args.patience:
+            print(f"no better val AUC for {since_best} epochs, stopping")
+            break
 
     print(f"\ndone. best val AUC {best_val_auc:.4f}")
     print(f"checkpoints: {ckpt_path} (last), {best_path} (best)")
