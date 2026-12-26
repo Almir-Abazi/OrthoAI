@@ -32,6 +32,71 @@ def png_bytes(size=(64, 64), colour=(120, 120, 120)) -> bytes:
     return buf.getvalue()
 
 
+SECRET_NAME = "ZZSECRET^PATIENT"
+SECRET_ID = "ZZSECRET-ID-4242"
+
+
+def make_dicom(arr, *, photometric="MONOCHROME2", bits=16, samples=1,
+               frames=None, window=None, rescale=None, pixels=True,
+               rows=None, columns=None, compressed=False) -> bytes:
+    import numpy as np
+    from pydicom.dataset import Dataset, FileMetaDataset
+    from pydicom.uid import (ExplicitVRLittleEndian, JPEGBaseline8Bit,
+                             SecondaryCaptureImageStorage, generate_uid)
+
+    ds = Dataset()
+    ds.file_meta = FileMetaDataset()
+    ds.file_meta.MediaStorageSOPClassUID = SecondaryCaptureImageStorage
+    ds.file_meta.MediaStorageSOPInstanceUID = generate_uid()
+    ds.file_meta.TransferSyntaxUID = (JPEGBaseline8Bit if compressed
+                                      else ExplicitVRLittleEndian)
+    ds.file_meta.ImplementationClassUID = generate_uid()
+    ds.SOPClassUID = SecondaryCaptureImageStorage
+    ds.SOPInstanceUID = ds.file_meta.MediaStorageSOPInstanceUID
+
+    ds.PatientName = SECRET_NAME
+    ds.PatientID = SECRET_ID
+    ds.PatientBirthDate = "19870514"
+    ds.PatientSex = "M"
+    ds.InstitutionName = "ZZSECRET General Hospital"
+    ds.ReferringPhysicianName = "ZZSECRET^Doctor"
+    ds.AccessionNumber = "ZZSECRET-ACC-1"
+    ds.StudyDate = "20260101"
+    ds.Modality = "CR"
+    ds.BodyPartExamined = "HAND"
+
+    ds.Rows = rows if rows is not None else arr.shape[0]
+    ds.Columns = columns if columns is not None else arr.shape[1]
+    ds.SamplesPerPixel = samples
+    ds.PhotometricInterpretation = photometric
+    ds.BitsAllocated = bits
+    ds.BitsStored = bits
+    ds.HighBit = bits - 1
+    ds.PixelRepresentation = 0
+    if samples > 1:
+        ds.PlanarConfiguration = 0
+    if frames is not None:
+        ds.NumberOfFrames = frames
+    if window is not None:
+        ds.WindowCenter, ds.WindowWidth = window
+    if rescale is not None:
+        ds.RescaleIntercept, ds.RescaleSlope = rescale
+
+    if pixels:
+        raw = np.ascontiguousarray(arr).tobytes()
+        if len(raw) % 2:
+            raw += b"\x00"
+        if compressed:
+            from pydicom.encaps import encapsulate
+            ds.PixelData = encapsulate([raw])
+        else:
+            ds.PixelData = raw
+
+    buf = io.BytesIO()
+    ds.save_as(buf, enforce_file_format=True)
+    return buf.getvalue()
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--checkpoint", default=None,
@@ -94,6 +159,38 @@ def main() -> int:
             check("read_limited stops at the limit without a Content-Length", False)
         except storage.UploadRejected:
             check("read_limited stops at the limit without a Content-Length", True)
+
+        from PIL import Image as _PILImage
+        import numpy as _npj
+        _jb = io.BytesIO()
+        _noise = (_npj.random.default_rng(3).random((480, 480)) * 255).astype("uint8")
+        _PILImage.fromarray(_noise, mode="L").save(_jb, format="JPEG", quality=95)
+        _jpeg = _jb.getvalue()
+        r = client.post("/upload", files={"file": ("cut.jpg", _jpeg[:-24], "image/jpeg")})
+        check("a truncated JPEG is accepted, model loaded or not",
+              r.status_code == 200, r.text[:110])
+        r = client.post("/upload", files={"file": ("stub.jpg", _jpeg[:120], "image/jpeg")})
+        check("a JPEG cut past saving is a 400, not a 500", r.status_code == 400,
+              r.text[:110])
+
+        import struct as _struct
+        import zlib as _zlib
+
+        def _png_claiming(w, h):
+            def _chunk(tag, body):
+                return (_struct.pack(">I", len(body)) + tag + body
+                        + _struct.pack(">I", _zlib.crc32(tag + body) & 0xFFFFFFFF))
+            return (b"\x89PNG\r\n\x1a\n"
+                    + _chunk(b"IHDR", _struct.pack(">IIBBBBB", w, h, 8, 0, 0, 0, 0))
+                    + _chunk(b"IDAT", _zlib.compress(b"\x00" * 100))
+                    + _chunk(b"IEND", b""))
+
+        for label, (w, h) in (("over our megapixel limit", (9000, 9000)),
+                              ("over Pillow's bomb guard", (60000, 60000))):
+            r = client.post("/upload", files={"file": ("claim.png", _png_claiming(w, h),
+                                                       "image/png")})
+            check(f"a PNG header {label} is a 400, not a 500",
+                  r.status_code == 400, r.text[:110])
 
         print("\n-- upload --")
         payload = Path(args.image).read_bytes() if args.image else png_bytes()
@@ -298,7 +395,155 @@ def main() -> int:
         else:
             skip("the detector-failure path", "no detector checkpoint loaded")
 
-    return report()
+        print("\n-- DICOM input --")
+        import logging as _logging
+
+        if args.image:
+            with _Image.open(args.image) as _src:
+                dsrc = _np.asarray(_src.convert("L"), dtype=_np.uint8)
+        else:
+            dsrc = (_np.random.default_rng(1).random((96, 80)) * 255).astype(_np.uint8)
+        d16 = dsrc.astype(_np.uint16) * 257
+        full_window = (32768, 65535)
+
+        captured = []
+        ok_dcm, rda = False, None
+
+        class _Capture(_logging.Handler):
+            def emit(self, record):
+                try:
+                    captured.append(record.getMessage() + " " + str(record.args))
+                except Exception:
+                    captured.append(repr(record.msg))
+
+        handler = _Capture(level=_logging.DEBUG)
+        _logging.getLogger().addHandler(handler)
+        _logging.getLogger().setLevel(_logging.DEBUG)
+        try:
+            dcm = make_dicom(d16, window=full_window)
+            rd = client.post("/upload",
+                             files={"file": ("MR_ZZSECRET_1987.dcm", dcm, "application/dicom")})
+            ok_dcm = check("a single-frame greyscale DICOM is accepted",
+                           rd.status_code == 200, rd.text[:140])
+            if ok_dcm:
+                dj = rd.json()
+                rda = client.post("/analyze", json={"upload_id": dj["id"]})
+                check("a DICOM analyses", rda.status_code == 200, rda.text[:140])
+        finally:
+            _logging.getLogger().removeHandler(handler)
+
+        if ok_dcm and rda is not None and rda.status_code == 200:
+            da = rda.json()
+            from app.db import SessionLocal as _SessionLocal
+            from app.models import Upload as _Upload
+            with _SessionLocal() as _s:
+                _row = _s.get(_Upload, dj["id"])
+                stored_name = _row.stored_filename
+            check("the DICOM is stored as a PNG, not as the original file",
+                  dj["content_type"] == "image/png" and stored_name.endswith(".png"),
+                  f"{dj['content_type']} {stored_name}")
+            check("the client's filename is replaced by a neutral one",
+                  dj["original_filename"] == "dicom-upload.dcm",
+                  dj["original_filename"])
+            check("a DICOM X-ray is not flagged as a colour photo",
+                  dj["looks_like_xray"] is True, str(dj["input_warning"]))
+
+            pbuf = _io.BytesIO()
+            _Image.fromarray(dsrc, mode="L").save(pbuf, format="PNG")
+            rp = client.post("/upload", files={"file": ("same.png", pbuf.getvalue(),
+                                                        "image/png")})
+            rpa = client.post("/analyze", json={"upload_id": rp.json()["id"]})
+            if check("the same picture as PNG analyses too", rpa.status_code == 200,
+                     rpa.text[:110]):
+                gap = abs(da["probability"] - rpa.json()["probability"])
+                print(f"       -> DICOM p={da['probability']:.4f}   "
+                      f"PNG p={rpa.json()['probability']:.4f}   gap {gap:.4f}")
+                check("the DICOM and the PNG of the same picture agree",
+                      gap < 0.05, f"gap {gap:.4f}")
+
+            served = client.get(da["image_url"])
+            check("the stored DICOM is served as a PNG",
+                  served.content[:8] == b"\x89PNG\r\n\x1a\x0a"[:8],
+                  served.headers.get("content-type", ""))
+            with _Image.open(_io.BytesIO(served.content)) as _got:
+                darr = _np.asarray(to_rgb8(_got))
+            check("the stored DICOM image still carries the picture",
+                  (darr >= 250).all(axis=2).mean() < 0.10,
+                  f"{(darr >= 250).all(axis=2).mean() * 100:.1f}% white")
+
+            from sqlalchemy import inspect as _sa_inspect
+            from sqlalchemy import text as _sa_text
+
+            from app.db import engine as _engine
+            dump = []
+            with _engine.connect() as conn:
+                for table in _sa_inspect(_engine).get_table_names():
+                    for row in conn.execute(_sa_text(f'SELECT * FROM "{table}"')):
+                        dump.append(" ".join(str(v) for v in row))
+            hist = client.get("/history?limit=100")
+            stored_file = (Path(os.environ["UPLOAD_DIR"]) / stored_name).read_bytes()
+
+            places = {
+                "the upload response": rd.text,
+                "the analyze response": rda.text,
+                "the history response": hist.text,
+                "the database": "\n".join(dump),
+                "the stored file": stored_file.decode("latin-1"),
+                "the log": "\n".join(captured),
+            }
+            for where, haystack in places.items():
+                check(f"no patient name or id in {where}",
+                      "ZZSECRET" not in haystack and SECRET_ID not in haystack,
+                      where)
+            check("the uploaded DICOM itself did contain the name, so the "
+                  "checks above mean something",
+                  b"ZZSECRET" in dcm)
+
+        inv = make_dicom((65535 - d16).astype(_np.uint16),
+                         photometric="MONOCHROME1", window=full_window)
+        ri = client.post("/upload", files={"file": ("inv.dcm", inv, "application/dicom")})
+        if check("a MONOCHROME1 DICOM is accepted", ri.status_code == 200, ri.text[:110]):
+            ria = client.post("/analyze", json={"upload_id": ri.json()["id"]})
+            if check("a MONOCHROME1 DICOM analyses", ria.status_code == 200,
+                     ria.text[:110]) and ok_dcm and rda is not None \
+                    and rda.status_code == 200:
+                igap = abs(ria.json()["probability"] - da["probability"])
+                print(f"       -> MONOCHROME1 p={ria.json()['probability']:.4f}   "
+                      f"gap to MONOCHROME2 {igap:.4f}")
+                check("MONOCHROME1 is inverted, so it reads as the same picture",
+                      igap < 0.05, f"gap {igap:.4f}")
+
+        r8 = client.post("/upload", files={"file": ("eight.dcm",
+                                                    make_dicom(dsrc, bits=8),
+                                                    "application/dicom")})
+        check("an 8-bit DICOM is accepted", r8.status_code == 200, r8.text[:110])
+
+        rpn = client.post("/upload", files={"file": ("looks-like-a-png.png",
+                                                     make_dicom(d16), "image/png")})
+        check("a DICOM named .png is still read as a DICOM",
+              rpn.status_code == 200
+              and rpn.json()["original_filename"] == "dicom-upload.dcm",
+              rpn.text[:110])
+        rfake = client.post("/upload", files={"file": ("fake.dcm", png_bytes(),
+                                                       "application/dicom")})
+        check("a .dcm that is not a DICOM is rejected", rfake.status_code == 400,
+              rfake.text[:110])
+
+        print("\n-- DICOM rejection paths --")
+        for label, kwargs, arr in (
+                ("multi-frame", dict(frames=2), d16),
+                ("colour", dict(samples=3, photometric="RGB"), d16),
+                ("no pixel data", dict(pixels=False), d16),
+                ("a huge declared size", dict(rows=20000, columns=20000), d16),
+                ("a compressed transfer syntax", dict(compressed=True), dsrc)):
+            rr = client.post("/upload", files={"file": ("case.dcm",
+                                                        make_dicom(arr, **kwargs),
+                                                        "application/dicom")})
+            check(f"{label} is rejected with a message",
+                  rr.status_code == 400 and len(rr.json().get("detail", "")) > 20,
+                  rr.text[:120])
+
+        return report()
 
 
 def report() -> int:

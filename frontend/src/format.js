@@ -63,6 +63,16 @@ export function reviewReport({ review_lo: lo, review_hi: hi }) {
   return `${rule} Below that the model answers no fracture, above it fracture.`
 }
 
+const hasDicomName = (name) => /\.(dcm|dicom)$/i.test(name)
+
+export async function isDicom(file) {
+  if (hasDicomName(file.name)) return true
+  return (await file.slice(128, 132).text().catch(() => '')) === 'DICM'
+}
+
+export const originalCaption = (analysis) =>
+  hasDicomName(analysis.original_filename) ? 'The image converted from the DICOM file.' : 'The image as it was uploaded.'
+
 export function percent(p) {
   if (p > 0 && p < 0.01) return '<1%'
   if (p < 1 && p > 0.99) return '>99%'

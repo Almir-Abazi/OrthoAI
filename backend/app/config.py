@@ -42,11 +42,13 @@ DETECTOR_CONF = float(os.environ.get("DETECTOR_CONF", "0.25"))
 DETECTOR_ALLOW_UNFINISHED = _flag("DETECTOR_ALLOW_UNFINISHED", False)
 UPLOAD_DIR = _path("UPLOAD_DIR", "data/uploads")
 
+MAX_IMAGE_PIXELS = int(_env("MAX_IMAGE_PIXELS", str(50_000_000)))
+
 MAX_UPLOAD_MB = int(_env("MAX_UPLOAD_MB", "10"))
 MAX_UPLOAD_BYTES = MAX_UPLOAD_MB * 1024 * 1024
 ALLOWED_EXTENSIONS = {
     e.strip().lower().lstrip(".")
-    for e in _env("ALLOWED_EXTENSIONS", "jpg,jpeg,png").split(",")
+    for e in _env("ALLOWED_EXTENSIONS", "jpg,jpeg,png,dcm,dicom").split(",")
     if e.strip()
 }
 

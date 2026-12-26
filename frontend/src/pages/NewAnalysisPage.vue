@@ -9,6 +9,7 @@ import ReportPanel from '../components/ReportPanel.vue'
 import ResultPanel from '../components/ResultPanel.vue'
 import UploadZone from '../components/UploadZone.vue'
 import XrayFrame from '../components/XrayFrame.vue'
+import { isDicom } from '../format.js'
 
 const route = useRoute()
 const router = useRouter()
@@ -16,6 +17,7 @@ const router = useRouter()
 const file = ref(null)
 const previewUrl = ref(null)
 const unreadable = ref(false)
+const dicom = ref(false)
 const uploaded = ref(null)
 const busy = ref(false)
 const error = ref('')
@@ -37,13 +39,18 @@ function clearFile() {
   file.value = null
   previewUrl.value = null
   unreadable.value = false
+  dicom.value = false
   uploaded.value = null
   busy.value = false
   error.value = ''
 }
 
-function chooseFile(next) {
+async function chooseFile(next) {
   clearFile()
+  const mine = run
+  const isOne = await isDicom(next)
+  if (mine !== run) return
+  dicom.value = isOne
   file.value = next
   previewUrl.value = URL.createObjectURL(next)
 }
@@ -160,13 +167,16 @@ onBeforeUnmount(clearFile)
 
     <div v-else class="layout">
       <section class="panel preview" aria-label="Chosen image">
-        <XrayFrame :src="previewUrl" :alt="`Preview of ${file.name}`" @unreadable="unreadable = true" />
+        <div v-if="dicom" class="no-preview">
+          <p>No preview for DICOM files. The X-ray is shown with the result.</p>
+        </div>
+        <XrayFrame v-else :src="previewUrl" :alt="`Preview of ${file.name}`" @unreadable="unreadable = true" />
       </section>
       <section class="panel action" aria-live="polite">
         <h2 class="file-name">{{ file.name }}</h2>
 
         <div v-if="unreadable" class="notice notice-error">
-          <p>This file is not a readable image. Choose a JPG or PNG X-ray.</p>
+          <p>This file is not a readable image. Choose a JPG, PNG or DICOM X-ray.</p>
         </div>
         <div v-else-if="busy" class="analyzing">
           <p class="analyzing-title">Analyzing the X-ray…</p>
@@ -176,7 +186,7 @@ onBeforeUnmount(clearFile)
         <div v-else-if="error" class="notice notice-error" role="alert">
           <p>{{ error }}</p>
         </div>
-        <p v-else>The image is ready.</p>
+        <p v-else>{{ dicom ? 'The DICOM file is ready.' : 'The image is ready.' }}</p>
 
         <button v-if="!unreadable && !busy" type="button" class="btn btn-primary btn-big" @click="start">
           {{ error ? 'Try again' : 'Analyze' }}
@@ -204,6 +214,15 @@ onBeforeUnmount(clearFile)
 .preview {
   height: var(--viewer-height);
   padding: var(--space-md);
+}
+.no-preview {
+  display: grid;
+  place-content: center;
+  height: 100%;
+  padding: var(--space-md);
+  border-radius: var(--radius-control);
+  background: var(--color-panel-2);
+  text-align: center;
 }
 .action {
   display: grid;

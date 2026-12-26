@@ -25,10 +25,17 @@ function onPick(event) {
     @dragleave="over = false"
     @drop.prevent="onDrop"
   >
-    <input class="input" type="file" name="xray" accept=".jpg,.jpeg,.png" @change="onPick" />
+    <input
+      class="input"
+      type="file"
+      name="xray"
+      accept="image/jpeg,image/png,.jpg,.jpeg,.png,.dcm,.dicom,application/dicom"
+      @change="onPick"
+    />
     <span class="btn btn-primary big">Choose an X-ray</span>
     <span class="hint">or drop the image here</span>
-    <span class="muted">JPG or PNG, up to 10 MB</span>
+    <span class="muted">JPG, PNG or DICOM, up to 10 MB</span>
+    <span class="muted">DICOM headers (patient name, ID) are not stored: only the image is kept.</span>
   </label>
 </template>
 

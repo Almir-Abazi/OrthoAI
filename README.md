@@ -247,16 +247,18 @@ uvicorn app.main:app --app-dir backend --reload                             # ht
 | `POST` | `/feedback` | A doctor's `correct` / `wrong` on one analysis |
 | `GET` | `/analyses/{id}` | One analysis with its feedback |
 | `GET` | `/analyses/{id}/gradcam` | The Grad-CAM overlay as a PNG |
-| `GET` | `/analyses/{id}/image` | The original X-ray |
+| `GET` | `/analyses/{id}/image` | The stored X-ray, byte for byte as uploaded (a DICOM is served as the PNG converted from it) |
 | `GET` | `/health` | Database and model state, and the live review band |
 
 Upload and analyse are two calls on purpose: validating bytes is cheap, a CPU forward
 pass plus Grad-CAM is not, and the same X-ray can be re-analysed with a retrained model
 without being uploaded again.
 
-**Upload validation.** The extension must be allowed; the type is decided by *decoding the
-bytes*, not by trusting the extension or the `Content-Type` header, an executable renamed
-`.jpg` passes the first check and fails this one. Size is checked twice: the declared
+**Upload validation.** Accepted formats are JPG, PNG and single-frame greyscale DICOM. The
+extension must be allowed; the type is then decided by *decoding the bytes*, not by trusting
+the extension or the `Content-Type` header, an executable renamed `.jpg` passes the first
+check and fails this one, and a DICOM named `.png` is still read as a DICOM. Size is checked
+twice: the declared
 `Content-Length` is refused before the body is touched, and the read itself still stops at
 the limit, because a chunked upload declares no length and a declared one can lie. Neither
 check undoes the fact that the ASGI server has already received the bytes; what they
@@ -599,12 +601,39 @@ windows high-bit-depth data on its own 0.5-99.5 percentiles. The same X-ray as
 8-bit take the old path byte for byte, checked on 80 real test images, so the
 measured results above are unaffected.
 
+**DICOM is read, then thrown away.** A DICOM is recognised by its `DICM` header rather than
+its extension. The pixels are read with `pydicom`, the rescale slope/intercept and the
+recorded VOI window are applied, `MONOCHROME1` is inverted, without that the bone arrives
+as a negative, and the result goes through the same `to_rgb8` windowing as every other
+upload, so the model sees the same kind of picture. The same X-ray as PNG and as a 16-bit
+DICOM built from it scores 0.9936 and 0.9929; as `MONOCHROME1` it scores 0.9929 too.
+
+The privacy decision is the part worth stating: **the original file is never stored.** A
+DICOM header holds the patient's name, ID, birth date, the institution and the referring
+physician, and the filename is often a name as well. So the converted PNG is what lands on
+disk, the client's filename is replaced by a neutral `dicom-upload.dcm`, no element value
+ever reaches the database, the response or the log, and pydicom's own error text is withheld
+too, because it can quote the element it choked on. The test uploads a DICOM carrying a fake
+patient name and then looks for that string in the upload response, the analyze response,
+the history response, every row of every table, the stored file and everything logged during
+the request, it must be in none of them, and it is in the uploaded bytes, so the check means
+something. Refused with a readable 400: multi-frame, colour, missing pixel data, a compressed
+transfer syntax (decoding JPEG-in-DICOM needs pylibjpeg or GDCM, which are not installed),
+and a header declaring more than `MAX_IMAGE_PIXELS` (50 MP), which is checked *before* any
+pixel buffer is allocated.
+
 Everything else was tried and none of it crashes the server: a `.txt` file, an executable
 renamed `.jpg`, an empty file, a JPEG cut to a third of its bytes, a 1×1 image, 4000×4000,
 RGBA, CMYK, progressive JPEG and an 11 MB upload. The first three and the oversized one are
-rejected with a readable 400; the rest are accepted and analysed. A truncated JPEG is
+rejected with a readable 400; the rest are accepted and analysed. The same megapixel limit
+applies to JPG and PNG: a 200-byte PNG header claiming 60000×60000 is refused before
+anything is decoded, which used to escape as a 500 because Pillow signals it with an
+exception type of its own. A truncated JPEG is
 accepted deliberately, 59 FracAtlas files are truncated, so `LOAD_TRUNCATED_IMAGES` is on
-and the missing rows are filled with grey.
+and the missing rows are filled with grey. That flag used to be set only by
+`ml/src/dataset.py`, which the API imports lazily, so the same truncated file was accepted
+when a model had loaded and produced a 500 when none had; it is now set in
+`ml/src/image_io.py`, where every conversion in the project passes.
 
 ## Roadmap (not built)
 

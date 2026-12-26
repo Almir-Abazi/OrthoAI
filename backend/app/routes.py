@@ -118,30 +118,33 @@ def health(session: Session = Depends(get_session)) -> HealthOut:
 def upload(request: Request, file: UploadFile = File(...),
            session: Session = Depends(get_session)) -> UploadOut:
     """Validate an X-ray and store it. Returns the id that /analyze consumes."""
+    raw = b""
     try:
         storage.check_declared_size(request.headers.get("content-length"))
         ext = storage.check_extension(file.filename or "")
-        data = storage.read_limited(file.file)
-        image, fmt, width, height = storage.decode_image(data)
-        plausible, warning = storage.xray_plausibility(image)
+        raw = storage.read_limited(file.file)
+        decoded = storage.decode_upload(raw, ext)
+        plausible, warning = storage.xray_plausibility(decoded.image)
     except storage.UploadRejected as exc:
         raise HTTPException(400, str(exc)) from exc
     finally:
         file.file.close()
+        raw = b""
 
+    data = decoded.data
     digest = storage.sha256(data)
     earlier = session.scalars(
         select(Upload.id).where(Upload.sha256 == digest)
         .order_by(Upload.created_at).limit(1)).one_or_none()
 
     row = Upload(
-        original_filename=(file.filename or "upload")[:255],
-        stored_filename=storage.store(data, ext),
-        content_type=f"image/{fmt.lower()}",
+        original_filename=(decoded.filename or file.filename or "upload")[:255],
+        stored_filename=storage.store(data, decoded.ext),
+        content_type=decoded.content_type,
         size_bytes=len(data),
         sha256=digest,
-        image_width=width,
-        image_height=height,
+        image_width=decoded.width,
+        image_height=decoded.height,
         looks_like_xray=plausible,
         input_warning=warning,
     )

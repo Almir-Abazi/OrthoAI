@@ -8,6 +8,7 @@ import {
   detectionsOf,
   feedbackText,
   latestFeedback,
+  originalCaption,
   percent,
   reviewReport,
   verdictOf,
@@ -95,7 +96,7 @@ async function save() {
         </div>
         <figcaption>
           <template v-if="detections?.length">X-ray. A box shows where the detection model sees a fracture.</template>
-          <template v-else>X-ray, as it was uploaded.</template>
+          <template v-else>{{ originalCaption(analysis) }}</template>
         </figcaption>
       </figure>
       <figure v-if="analysis.gradcam_url">

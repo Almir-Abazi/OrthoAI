@@ -3,14 +3,21 @@ from __future__ import annotations
 import hashlib
 import io
 import uuid
+from dataclasses import dataclass
 from pathlib import Path
 
 from PIL import Image, UnidentifiedImageError
 
 from image_io import to_rgb8
 from . import config
+from .dicom_io import DicomRejected, looks_like_dicom
+from .dicom_io import to_png as dicom_to_png
 
 _FORMAT_FOR_EXT = {"jpg": "JPEG", "jpeg": "JPEG", "png": "PNG"}
+
+DICOM_EXTENSIONS = {"dcm", "dicom"}
+
+NEUTRAL_DICOM_NAME = "dicom-upload.dcm"
 
 
 class UploadRejected(ValueError):
@@ -64,22 +71,70 @@ def read_limited(stream, limit: int = config.MAX_UPLOAD_BYTES, chunk: int = 1 <<
 def decode_image(data: bytes) -> tuple[Image.Image, str, int, int]:
     try:
         with Image.open(io.BytesIO(data)) as probe:
+            size = probe.size
             probe.verify()
             fmt = (probe.format or "").upper()
+    except Image.DecompressionBombError as exc:
+        raise UploadRejected(
+            "This file declares an enormous image size and was refused before "
+            "being decoded.") from exc
     except (UnidentifiedImageError, OSError, ValueError) as exc:
         raise UploadRejected(
             "The file is not a readable image, whatever its extension says."
         ) from exc
+
+    if size[0] * size[1] > config.MAX_IMAGE_PIXELS:
+        raise UploadRejected(
+            f"This image declares {size[0]} x {size[1]} pixels, over the "
+            f"{config.MAX_IMAGE_PIXELS // 1_000_000} megapixel limit.")
 
     if fmt not in allowed_formats():
         allowed = ", ".join(sorted(allowed_formats()))
         raise UploadRejected(f"The file decodes as {fmt or 'an unknown format'}, "
                              f"not as one of: {allowed}.")
 
-    with Image.open(io.BytesIO(data)) as im:
-        image = to_rgb8(im)
-        width, height = im.size
+    try:
+        with Image.open(io.BytesIO(data)) as im:
+            image = to_rgb8(im)
+            width, height = im.size
+    except (UnidentifiedImageError, OSError, ValueError) as exc:
+        raise UploadRejected(
+            "The file could not be decoded, although its header looked valid."
+        ) from exc
     return image, fmt, width, height
+
+
+@dataclass(frozen=True)
+class Decoded:
+    image: Image.Image
+    fmt: str
+    width: int
+    height: int
+    data: bytes
+    ext: str
+    content_type: str
+    filename: str | None
+
+
+def decode_upload(data: bytes, ext: str) -> Decoded:
+    if looks_like_dicom(data):
+        try:
+            image, png, width, height = dicom_to_png(data)
+        except DicomRejected as exc:
+            raise UploadRejected(str(exc)) from None
+        return Decoded(image=image, fmt="DICOM", width=width, height=height,
+                       data=png, ext="png", content_type="image/png",
+                       filename=NEUTRAL_DICOM_NAME)
+
+    if ext in DICOM_EXTENSIONS:
+        raise UploadRejected(
+            f"This file is named '.{ext}' but is not a DICOM file: it has no "
+            "DICM header.")
+
+    image, fmt, width, height = decode_image(data)
+    return Decoded(image=image, fmt=fmt, width=width, height=height,
+                   data=data, ext=ext, content_type=f"image/{fmt.lower()}",
+                   filename=None)
 
 
 def store(data: bytes, ext: str) -> str:

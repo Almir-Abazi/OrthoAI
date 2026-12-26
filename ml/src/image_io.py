@@ -1,5 +1,7 @@
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageFile
+
+ImageFile.LOAD_TRUNCATED_IMAGES = True
 
 HIGH_DEPTH_PREFIXES = ("I;16", "I;32")
 HIGH_DEPTH_MODES = ("I", "F")
@@ -17,8 +19,11 @@ def is_high_depth(mode: str) -> bool:
 def to_rgb8(image: Image.Image) -> Image.Image:
     if not is_high_depth(image.mode):
         return image.convert("RGB")
+    return array_to_rgb8(np.asarray(image))
 
-    arr = np.asarray(image, dtype=np.float32)
+
+def array_to_rgb8(arr: "np.ndarray") -> Image.Image:
+    arr = np.asarray(arr, dtype=np.float32)
 
     flat = arr.ravel()
     if flat.size > MAX_SAMPLE:
@@ -29,7 +34,7 @@ def to_rgb8(image: Image.Image) -> Image.Image:
     if hi - lo < 1e-6:
         lo, hi = float(arr.min()), float(arr.max())
         if hi - lo < 1e-6:
-            return Image.new("RGB", image.size, (0, 0, 0))
+            return Image.new("RGB", (arr.shape[1], arr.shape[0]), (0, 0, 0))
 
     scaled = np.clip((arr - lo) / (hi - lo), 0.0, 1.0) * 255.0
     return Image.fromarray(scaled.astype(np.uint8), mode="L").convert("RGB")

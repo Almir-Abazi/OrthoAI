@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 
 import { fileUrl } from '../api.js'
-import { detectionsOf } from '../format.js'
+import { detectionsOf, originalCaption } from '../format.js'
 import DetectionBoxes from './DetectionBoxes.vue'
 import XrayFrame from './XrayFrame.vue'
 
@@ -83,7 +83,7 @@ function move(step) {
       <template v-if="active === 'gradcam'">
         Red shows what influenced the answer, not an exact place.
       </template>
-      <template v-else-if="active === 'original'">The image as it was uploaded.</template>
+      <template v-else-if="active === 'original'">{{ originalCaption(analysis) }}</template>
       <template v-else-if="detections?.length">
         A box shows where the detection model sees a fracture. The number is its confidence.
       </template>

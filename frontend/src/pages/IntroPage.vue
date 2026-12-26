@@ -77,7 +77,7 @@ onBeforeUnmount(() => observer?.disconnect())
           <ol class="steps">
             <li>
               <h3>Upload an X-ray</h3>
-              <p>A normal JPG or PNG picture is enough.</p>
+              <p>A normal JPG or PNG picture is enough. DICOM works too.</p>
             </li>
             <li>
               <h3>The model analyzes it</h3>

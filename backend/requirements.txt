@@ -6,3 +6,4 @@ psycopg[binary]>=3.1
 pydantic>=2.7
 pillow>=10.0
 numpy>=1.26
+pydicom>=3.0
