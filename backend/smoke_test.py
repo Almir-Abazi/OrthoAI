@@ -37,10 +37,14 @@ def main() -> int:
     ap.add_argument("--checkpoint", default=None,
                     help="weights to load; without it /analyze is skipped")
     ap.add_argument("--image", default=None, help="a real X-ray to analyse")
+    ap.add_argument("--database-url", default=None,
+                    help="run against this database instead of a throwaway SQLite file; "
+                         "point it at a scratch database, the test writes rows")
     args = ap.parse_args()
 
     tmp = Path(tempfile.mkdtemp(prefix="orthoai-smoke-"))
-    os.environ["DATABASE_URL"] = f"sqlite:///{(tmp / 'smoke.db').as_posix()}"
+    os.environ["DATABASE_URL"] = (args.database_url
+                                  or f"sqlite:///{(tmp / 'smoke.db').as_posix()}")
     os.environ["UPLOAD_DIR"] = str(tmp / "uploads")
     os.environ["TORCH_NUM_THREADS"] = os.environ.get("TORCH_NUM_THREADS", "1")
     if args.checkpoint:
@@ -48,6 +52,7 @@ def main() -> int:
     else:
         os.environ["MODEL_PATH"] = str(tmp / "no-such-checkpoint.pt")
     print(f"scratch: {tmp}")
+    print(f"database: {os.environ['DATABASE_URL'].split('@')[-1]}")
 
     sys.path.insert(0, str(ROOT / "backend"))
     from fastapi.testclient import TestClient

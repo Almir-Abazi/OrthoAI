@@ -1,0 +1,83 @@
+<script setup>
+import { ref, watch } from 'vue'
+
+const props = defineProps({
+  src: { type: String, required: true },
+  alt: { type: String, required: true },
+  overlay: { type: String, default: null },
+  overlayAlt: { type: String, default: '' },
+  showOverlay: { type: Boolean, default: false },
+})
+const emit = defineEmits(['unreadable'])
+
+const ratio = ref(null)
+const overlayFailed = ref(false)
+const imageFailed = ref(false)
+
+watch(() => props.src, () => {
+  ratio.value = null
+  imageFailed.value = false
+})
+watch(() => props.overlay, () => (overlayFailed.value = false))
+
+function onLoad(event) {
+  ratio.value = event.target.naturalWidth / event.target.naturalHeight
+}
+function onError() {
+  imageFailed.value = true
+  emit('unreadable')
+}
+</script>
+
+<template>
+  <div class="stage">
+    <p v-if="imageFailed" class="missing">The image cannot be shown.</p>
+    <div v-else class="frame" :class="{ ready: ratio }" :style="{ '--ratio': ratio ?? 1 }">
+      <img v-show="!showOverlay || overlayFailed" :src="src" :alt="alt" @load="onLoad" @error="onError" />
+      <img
+        v-if="overlay && !overlayFailed"
+        v-show="showOverlay"
+        :src="overlay"
+        :alt="overlayAlt"
+        @error="overlayFailed = true"
+      />
+    </div>
+    <p v-if="showOverlay && overlayFailed" class="missing over">The heatmap could not be loaded.</p>
+  </div>
+</template>
+
+<style scoped>
+.stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: var(--radius-control);
+  background: var(--color-viewer);
+  color: var(--color-viewer-ink);
+  container-type: size;
+}
+.frame {
+  width: min(100cqw, 100cqh * var(--ratio));
+  aspect-ratio: var(--ratio);
+  visibility: hidden;
+}
+.frame.ready {
+  visibility: visible;
+}
+img {
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+}
+.missing {
+  padding: var(--space-md);
+}
+.over {
+  position: absolute;
+  inset-block-end: 0;
+  background: var(--color-viewer);
+}
+</style>

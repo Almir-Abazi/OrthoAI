@@ -9,7 +9,9 @@ preliminary report.
 
 ## Status
 
-Phases 1-6 of 10, dataset, split, classifier, quantified Grad-CAM, calibration with a review state, and the FastAPI + PostgreSQL backend.
+Phases 1-6 of 10, dataset, split, classifier, quantified Grad-CAM, calibration with a review
+state, and the FastAPI + PostgreSQL backend. The classifier is trained and the numbers below are
+measured on the held-out test split.
 
 **Dataset:** FracAtlas, 4,083 X-rays, 719 fractured / 3,364 non-fractured (1:4.7), 924 annotated bounding boxes with segmentation masks.
 
@@ -19,7 +21,10 @@ Phases 1-6 of 10, dataset, split, classifier, quantified Grad-CAM, calibration w
 
 ## What this project focuses on
 
-- **Reliability over raw accuracy**: calibrated confidence with a "needs doctor review" state.
+- **Reliability over raw accuracy**: calibrated confidence (ECE 0.13 → 0.04) with a
+  "needs doctor review" state. The state is built and wired through to the API, but at the
+  current accuracy target the band collapses and defers nothing, see below, it is reported
+  as a finding rather than hidden.
 - **Quantified Grad-CAM**: heatmaps scored against annotated bounding boxes (IoU / pointing game).
 - **Cross-dataset validation**: trained on FracAtlas, tested on MURA, with the drop reported honestly.
 - **Leakage-aware split**: byte-identical images never straddle train and test (FracAtlas has no patient IDs; see the limitation above).
@@ -55,7 +60,8 @@ python -m venv .venv
 .venv/Scripts/pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
 
 python ml/src/build_split.py --root data/raw/FracAtlas    # deterministic, seed 42
-python ml/src/train.py --epochs 20 --freeze-epochs 3 --size 384 --batch-size 16
+python ml/src/train.py --epochs 12 --freeze-epochs 2 --size 320 --batch-size 8
+#   the reported run stopped at epoch 7 of 12; best.pt is epoch 4
 python ml/src/evaluate.py --checkpoint ml/models/best.pt
 ```
 
@@ -93,6 +99,41 @@ python ml/src/eval_gradcam.py --checkpoint ml/models/best.pt  # JSON + example g
 
 The localisation metrics are verified on synthetic heatmaps whose answer is known by hand
 (`--self-test`), so a broken metric cannot be mistaken for a bad model.
+
+### What it actually scores
+
+On the 106 fractured test images, at a heatmap threshold of 0.5:
+
+| | model | baseline | verdict |
+|---|---|---|---|
+| Pointing game (peak inside an annotated box) | **0.113** | 0.008 random peak · 0.047 image centre | 13× chance |
+| IoU, mean | **0.029** | 0.032 centred box of equal area | **loses to the baseline** |
+| IoU, median | 0.016 | 0.018 | loses |
+| Box coverage (annotation inside the region) | 0.618 mean, 1.000 median | - | finds it, but loosely |
+
+**The honest reading: the heatmap points in the right direction and cannot draw a box.**
+The peak beats a random pixel by thirteen times, so the attention carries real signal. The
+IoU does not beat a centred square of the same area, so as a localiser it is worth nothing
+over a trivial guess. No test image reaches IoU 0.25, and 85 of 106 fall below 0.05.
+
+The cause is measurable, not mysterious: the activated region covers **11.3%** of the image
+while the average annotated fracture covers **0.84%**, the heatmap is about thirteen times
+too large. Grad-CAM reads the last convolutional block, which for a 320px input is a 10×10
+grid, so one cell is 32×32 pixels and a tight box around a hairline fracture is physically
+not expressible. Tightening the threshold confirms it: IoU climbs from 0.020 at 0.3 to 0.050
+at 0.7, and the median box coverage of 1.000 says the region usually *contains* the fracture
+while being far too wide.
+
+`reports/gradcam_examples.png` shows this directly. In the best cases the hot region sits on
+the correct wrist or ankle and overlaps the annotation (IoU 0.15-0.17). In the middle cases
+the peak is near the right spot but the annotation is a few pixels wide, so IoU collapses
+anyway, one image is a pointing-game *hit* with IoU 0.015. In the worst cases the attention
+is on the wrong structure entirely: the metacarpals instead of the wrist, the elbow instead
+of the forearm, the ribs instead of the shoulder.
+
+So Grad-CAM is usable as an explanation of where the model looked, and **not** as a detector.
+Drawing a box around a fracture is Phase 8's job (YOLO), and this measurement is the reason
+it is a separate phase rather than a nice-to-have.
 
 ## Confidence and the review state
 
@@ -132,6 +173,59 @@ python ml/src/calibrate.py --checkpoint ml/models/best.pt       # writes ml/mode
 
 `ml/models/calibration.json` holds `a`, `b` and the two thresholds, the only thing the API needs
 to turn a logit into a decision.
+
+### What calibration achieved
+
+Platt won on validation NLL (0.262 against 0.346) and was applied unchanged to test:
+
+| on test | raw sigmoid | after Platt |
+|---|---|---|
+| ECE (expected calibration error) | 0.1325 | **0.0404** |
+| NLL | 0.3267 | **0.2412** |
+| Brier | 0.1016 | **0.0694** |
+
+Calibration error drops by a factor of three. The prediction made above held up under
+measurement: temperature scaling fitted **T = 0.995** and changed ECE from 0.1325 to 0.1323,
+i.e. nothing, because the problem was a `pos_weight` *shift* and temperature can only scale.
+Platt's bias term came out at **b = −1.356**, which is precisely that shift being undone.
+
+### The review band collapsed, and that is a real finding
+
+With the target accuracy left at its default of 0.90, the search returned `lo = hi = 0.35`:
+a band of zero width. It covers 100% of cases and **defers nothing**. `needs_review`, the
+state this whole phase exists for, currently never fires.
+
+This is the search doing exactly what it was told, and the instruction being wrong. It
+maximises coverage among bands that reach the target, and the model already reaches 90.3%
+accuracy on validation unaided at a single threshold of 0.35, so the widest band meeting
+the bar is no band at all. A review state only has something to buy when the target is set
+*above* what the classifier manages on its own. Raising `--target-accuracy` is the fix;
+choosing the number is a judgement about how much coverage is worth how much safety, and it
+has not been made yet.
+
+What the collapsed band does on test, for the record: 100% coverage, 91.1% accuracy on the
+cases it decides, 28 fractures confidently called healthy.
+
+Sweeping the target shows what the state is worth once it is asked for something the model
+cannot already do alone. Each row is the band chosen on validation, then measured on test:
+
+| target | band | decides (test) | accuracy on those | sent to review | fractures missed |
+|---|---|---|---|---|---|
+| 0.90 *(current)* | (0.35, 0.35) | 100.0% | 0.9112 | 0 | 28 |
+| 0.92 | (0.38, 0.45) | 97.0% | 0.9186 | 18 | 31 |
+| 0.94 | (0.38, 0.64) | 92.8% | 0.9309 | 44 | 31 |
+| **0.95** | **(0.23, 0.64)** | **86.0%** | **0.9503** | **85** | **18** |
+| 0.96 | (0.18, 0.84) | 78.0% | 0.9662 | 134 | 16 |
+| 0.97 | (0.11, 0.91) | 65.6% | 0.9699 | 209 | 12 |
+| 0.98 | (0.01, 0.86) | 32.1% | 0.9949 | 413 | 1 |
+
+At 0.95 the band asks a doctor about 14% of cases and in exchange is right 95% of the time
+on the rest, with missed fractures falling from 28 to 18. The target is met on test as
+closely as on validation (0.9502 against 0.9503), so this particular selection is not an
+artefact of choosing one band out of thousands. Past 0.97 the model defers so much that it
+stops being an assistant. Any row is reproducible with
+`calibrate.py --target-accuracy <value>`; which row ships is a safety judgement, not a
+measurement, and has not been made.
 
 ## API (FastAPI + PostgreSQL)
 
@@ -181,10 +275,11 @@ later is the entire point of the loop.
 `/analyze` returns one of three verdicts, not two. It applies
 `p = sigmoid(a·logit + b)` from `ml/models/calibration.json` and compares `p` with the
 review band from the same file: below `lo` no fracture, above `hi` fracture, in between
-**needs doctor review**. While that file carries a band of `(0.0, 1.0)`, which is what
-`calibrate.py` writes when no band reached its accuracy target, every case is deferred by
-design. Each response also carries the disclaimer and a `provisional_model` flag, so a
-smoke-test checkpoint can never be presented as a result.
+**needs doctor review**. The file currently carries `lo = hi = 0.35`, a band of zero width,
+so in practice every case is decided and none is deferred; the API behaviour follows the
+file and needs no change when the band is retuned. Each response also carries the
+disclaimer and a `provisional_model` flag, so a smoke-test checkpoint can never be
+presented as a result.
 
 ### Running it with Docker
 
@@ -200,7 +295,51 @@ libraries the image can never use. The frontend joins this file in Phase 7.
 
 ## Results
 
-Not measured yet. Real metrics only, this table stays empty until training has run.
+DenseNet121, 320×320, two-stage transfer learning, `pos_weight = 4.67`. Trained on CPU
+(22 cores) in **1h 21m** over 8 epochs, stopped early: validation AUC peaked at **epoch 4**
+and the model began to overfit from epoch 5, training loss kept falling from 0.71 to 0.48
+while validation loss rose from 0.65 to 0.86. The checkpoint is selected on **validation
+AUC**, never on test.
+
+**Test split: 608 images, 106 fractured / 502 not.** The threshold is tuned for F1 on
+validation and applied unchanged to test.
+
+| | threshold 0.5 | threshold 0.705 (tuned on val) |
+|---|---|---|
+| Accuracy | 0.8635 | **0.9062** |
+| Precision | 0.5742 | **0.7426** |
+| Recall | **0.8396** | 0.7075 |
+| Specificity | 0.8685 | **0.9482** |
+| F1 | 0.6820 | **0.7246** |
+| Balanced accuracy | **0.8541** | 0.8279 |
+| **ROC-AUC** | **0.9215** | 0.9215 |
+
+Confusion matrix at the tuned threshold:
+
+```
+                 predicted
+               no-fx    fx
+actual no-fx     476     26
+actual fx         31     75
+```
+
+**What is weak.** Recall. At the tuned threshold the model misses **31 of 106 fractures,
+29%**. The threshold was chosen to maximise F1, which treats a missed fracture and a false
+alarm as equally bad; for a clinical decision-support tool they are not, and the 0.5 column
+(84% recall, 57% precision) is arguably the more defensible operating point. The project
+ships the F1 threshold because that is what was tuned on validation, and changing it after
+seeing the test numbers would be exactly the leakage this split was built to prevent.
+
+**What is solid.** AUC 0.9215 says the ranking is genuinely good, the model separates
+fractured from healthy well, and the weakness is in where the line is drawn, not in what it
+learned. Test AUC came out slightly *above* validation AUC (0.9102), so the selection on
+validation did not flatter the result.
+
+Numbers come from `reports/test_metrics.json`, `reports/gradcam_metrics.json` and
+`reports/calibration.json`, all regenerable with the three commands above.
+
+**Not yet measured:** cross-dataset validation on MURA (Phase 9) and detection mAP
+(Phase 8). Nothing here is claimed for them.
 
 ## Roadmap (not built)
 

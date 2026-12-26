@@ -16,6 +16,10 @@ import metrics as M
 from dataset import FracAtlasDataset
 
 
+def portable_args(args) -> dict:
+    return {k: (str(v) if isinstance(v, Path) else v) for k, v in vars(args).items()}
+
+
 def build_model(pretrained: bool = True) -> nn.Module:
     weights = models.DenseNet121_Weights.IMAGENET1K_V1 if pretrained else None
     model = models.densenet121(weights=weights)
@@ -58,7 +62,7 @@ def save_checkpoint(path: Path, epoch: int, model: nn.Module, optimizer, schedul
             "optimizer": optimizer.state_dict(),
             "scheduler": scheduler.state_dict() if scheduler else None,
             "best_val_auc": best,
-            "args": vars(args),
+            "args": portable_args(args),
         },
         tmp,
     )
@@ -207,7 +211,7 @@ def main() -> int:
 
         if val_metrics["auc"] == val_metrics["auc"] and val_metrics["auc"] > best_val_auc:
             best_val_auc = val_metrics["auc"]
-            torch.save({"model": model.state_dict(), "args": vars(args),
+            torch.save({"model": model.state_dict(), "args": portable_args(args),
                         "epoch": epoch, "val": val_metrics}, best_path)
             print(f"  new best val AUC {best_val_auc:.4f} -> {best_path}")
         save_checkpoint(ckpt_path, epoch, model, optimizer, scheduler, best_val_auc, args)

@@ -1,0 +1,129 @@
+<script setup>
+import { ref } from 'vue'
+
+import { fileUrl } from '../api.js'
+import XrayFrame from './XrayFrame.vue'
+
+defineProps({ analysis: { type: Object, required: true } })
+
+const TABS = [
+  { id: 'original', label: 'Original' },
+  { id: 'gradcam', label: 'Grad-CAM' },
+  { id: 'detection', label: 'Detection' },
+]
+const active = ref('gradcam')
+const buttons = ref([])
+
+function move(step) {
+  const next = (TABS.findIndex((t) => t.id === active.value) + step + TABS.length) % TABS.length
+  active.value = TABS[next].id
+  buttons.value[next].focus()
+}
+</script>
+
+<template>
+  <section class="panel viewer" aria-label="X-ray">
+    <div
+      class="tabs"
+      role="tablist"
+      aria-label="X-ray view"
+      @keydown.right.prevent="move(1)"
+      @keydown.left.prevent="move(-1)"
+    >
+      <button
+        v-for="tab in TABS"
+        :id="`tab-${tab.id}`"
+        :key="tab.id"
+        ref="buttons"
+        type="button"
+        role="tab"
+        class="tab"
+        aria-controls="xray-view"
+        :aria-selected="active === tab.id"
+        :tabindex="active === tab.id ? 0 : -1"
+        @click="active = tab.id"
+      >
+        {{ tab.label }}
+      </button>
+    </div>
+    <div id="xray-view" class="view" role="tabpanel" :aria-labelledby="`tab-${active}`">
+      <div v-if="active === 'detection'" class="unavailable">
+        <h2>Detection is not available yet</h2>
+        <p>Boxes around a fracture need a second model, which has not been trained.</p>
+      </div>
+      <XrayFrame
+        v-show="active !== 'detection'"
+        :src="fileUrl(analysis.image_url)"
+        :alt="`X-ray ${analysis.original_filename}`"
+        :overlay="fileUrl(analysis.gradcam_url)"
+        :overlay-alt="`Heatmap over X-ray ${analysis.original_filename}`"
+        :show-overlay="active === 'gradcam'"
+      />
+    </div>
+    <p class="caption muted">
+      <template v-if="active === 'gradcam'">
+        Red shows what influenced the answer, not an exact place.
+      </template>
+      <template v-else-if="active === 'original'">The image as it was uploaded.</template>
+    </p>
+  </section>
+</template>
+
+<style scoped>
+.viewer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: var(--space-sm);
+  height: var(--viewer-height);
+  padding: var(--space-md);
+}
+.tabs {
+  display: flex;
+  gap: var(--space-2xs);
+}
+.tab {
+  min-height: 44px;
+  padding-inline: var(--space-md);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-muted);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.tab:active,
+.tab[aria-selected='true'] {
+  background: var(--color-accent-soft);
+  color: var(--color-text);
+}
+@media (hover: hover) {
+  .tab:hover {
+    color: var(--color-text);
+  }
+}
+@media (max-width: 24rem) {
+  .tab {
+    padding-inline: var(--space-xs);
+  }
+}
+.view {
+  min-height: 0;
+}
+.unavailable {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--space-xs);
+  height: 100%;
+  padding: var(--space-md);
+  border-radius: var(--radius-control);
+  background: var(--color-panel-2);
+  text-align: center;
+}
+.caption {
+  min-height: 1lh;
+  max-width: none;
+}
+</style>

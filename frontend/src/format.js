@@ -1,0 +1,47 @@
+export const VERDICTS = {
+  fracture: {
+    label: 'Fracture likely',
+    answer: 'Fracture',
+    tone: 'fracture',
+    explain: 'The model finds signs of a fracture in this image.',
+  },
+  no_fracture: {
+    label: 'No fracture found',
+    answer: 'No fracture',
+    tone: 'clear',
+    explain: 'The model finds no clear sign of a fracture. It can still miss one.',
+  },
+  needs_review: {
+    label: 'Needs doctor review',
+    answer: 'Unclear, needs another look',
+    tone: 'review',
+    explain: 'The model is not certain enough to decide. A doctor should read this image.',
+  },
+}
+
+const PROVISIONAL = {
+  label: 'Test model only',
+  tone: 'review',
+  explain: 'This answer comes from an unfinished test model. Do not read it as a result.',
+}
+
+export const verdictOf = (analysis) =>
+  analysis.provisional_model ? PROVISIONAL : VERDICTS[analysis.verdict]
+
+export function percent(p) {
+  if (p > 0 && p < 0.01) return '<1%'
+  if (p < 1 && p > 0.99) return '>99%'
+  return `${Math.round(p * 100)}%`
+}
+
+export const dateTime = (iso) =>
+  new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso))
+
+export function feedbackText(feedback) {
+  if (feedback.assessment === 'correct') return 'Marked correct'
+  const really = VERDICTS[feedback.corrected_verdict]
+  return really ? `Marked wrong: ${really.answer.toLowerCase()}` : 'Marked wrong'
+}
+
+export const latestFeedback = (list) =>
+  [...list].sort((a, b) => a.created_at.localeCompare(b.created_at)).at(-1) ?? null

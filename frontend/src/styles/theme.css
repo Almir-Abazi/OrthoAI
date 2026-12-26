@@ -1,0 +1,35 @@
+@import '@fontsource-variable/instrument-sans';
+@import '@fontsource-variable/schibsted-grotesk';
+
+:root {
+  --scheme: light;
+  --color-bg: #faf7f0;
+  --color-sidebar: #eef5ef;
+  --color-panel: #fffefa;
+  --color-panel-2: #f1f5ee;
+  --color-border: #d6ddd2;
+  --color-field-edge: #6f7f77;
+  --color-text: #14211c;
+  --color-muted: #55655d;
+  --color-accent: #00704a;
+  --color-accent-strong: #005a3b;
+  --color-accent-soft: #cdeedb;
+  --color-accent-ink: #f8fffb;
+  --color-focus: #00704a;
+  --color-review: #8a5300;
+  --color-review-soft: #fdebc8;
+  --color-review-band: #f0bf62;
+  --color-fracture: #ab3324;
+  --color-fracture-soft: #fbe0da;
+  --color-clear: #2b5f86;
+  --color-clear-soft: #deebf5;
+  --color-viewer: #101613;
+  --color-viewer-ink: #a9b8b0;
+  --font-display: 'Schibsted Grotesk Variable', system-ui, sans-serif;
+  --font-body: 'Instrument Sans Variable', system-ui, sans-serif;
+  --display-weight: 700;
+  --tracking-display: -0.02em;
+  --radius-panel: 14px;
+  --radius-control: 10px;
+  --shadow-panel: 0 1px 2px rgb(20 50 35 / 0.07), 0 16px 32px -24px rgb(20 70 50 / 0.3);
+}
