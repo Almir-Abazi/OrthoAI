@@ -8,7 +8,7 @@ const props = defineProps({
   overlayAlt: { type: String, default: '' },
   showOverlay: { type: Boolean, default: false },
 })
-const emit = defineEmits(['unreadable'])
+const emit = defineEmits(['unreadable', 'overlay-failed'])
 
 const ratio = ref(null)
 const overlayFailed = ref(false)
@@ -26,6 +26,10 @@ function onLoad(event) {
 function onError() {
   imageFailed.value = true
   emit('unreadable')
+}
+function onOverlayError() {
+  overlayFailed.value = true
+  emit('overlay-failed')
 }
 </script>
 
@@ -46,7 +50,8 @@ function onError() {
         :class="{ shown: showOverlay }"
         :src="overlay"
         :alt="overlayAlt"
-        @error="overlayFailed = true"
+        decoding="sync"
+        @error="onOverlayError"
       />
       <slot />
     </div>
@@ -87,8 +92,8 @@ img {
   opacity: 0;
   visibility: hidden;
   transition:
-    opacity var(--dur-short) linear,
-    visibility var(--dur-short);
+    opacity var(--dur-micro) linear,
+    visibility var(--dur-micro);
 }
 .overlay.shown {
   opacity: 1;

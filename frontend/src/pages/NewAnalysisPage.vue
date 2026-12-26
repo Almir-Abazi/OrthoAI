@@ -135,7 +135,7 @@ onBeforeUnmount(clearFile)
         <div class="side-column">
           <ResultPanel
             :analysis="result"
-            @show-detection="viewer.show('detection')"
+            @show-detection="viewer.showYolo()"
             @show-report="report.show()"
           />
           <FeedbackPanel :key="result.id" :analysis="result" @saved="addFeedback" />

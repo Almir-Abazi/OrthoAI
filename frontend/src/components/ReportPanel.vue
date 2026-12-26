@@ -8,7 +8,6 @@ import {
   detectionsOf,
   feedbackText,
   latestFeedback,
-  originalCaption,
   percent,
   reviewReport,
   verdictOf,
@@ -95,8 +94,9 @@ async function save() {
           </XrayFrame>
         </div>
         <figcaption>
-          <template v-if="detections?.length">X-ray. A box shows where the detection model sees a fracture.</template>
-          <template v-else>{{ originalCaption(analysis) }}</template>
+          <template v-if="detections?.length">X-ray. A box shows where YOLO, a separate model, sees a fracture.</template>
+          <template v-else-if="detections">X-ray. YOLO marked no area.</template>
+          <template v-else>X-ray. YOLO is not available for this image.</template>
         </figcaption>
       </figure>
       <figure v-if="analysis.gradcam_url">

@@ -26,6 +26,7 @@ HERO = "IMG0002363.jpg"
 HERO_CROP = (0.26, 0.0, 0.88, 0.8)
 HERO_BACKGROUND = 22
 HERO_INK = (24, 17, 14)
+HERO_BLUR = 0.04
 EXAMPLE = "IMG0002472.jpg"
 
 
@@ -54,9 +55,19 @@ def save_layer(rgb: np.ndarray, alpha: np.ndarray, name: str, max_side: int) -> 
     print(f"{path.relative_to(ROOT)}  {image.width}x{image.height}  {path.stat().st_size // 1024} KB")
 
 
-def heat_of(xray: Image.Image, model: torch.nn.Module, size: int) -> tuple[np.ndarray, float]:
+def soften(cam: np.ndarray, sigma: float) -> np.ndarray:
+    at = np.arange(cam.shape[0]) / cam.shape[0]
+    kernel = np.exp(-0.5 * ((at[:, None] - at[None]) / sigma) ** 2)
+    kernel /= kernel.sum(1, keepdims=True)
+    cam = kernel @ cam @ kernel.T
+    return cam / cam.max()
+
+
+def heat_of(xray: Image.Image, model: torch.nn.Module, size: int, blur: float = 0) -> tuple[np.ndarray, float]:
     with GradCAM(model) as gradcam:
         cam, score = gradcam(build_transforms(size)(xray).unsqueeze(0))
+    if blur:
+        cam = soften(cam, blur)
     cam = Image.fromarray(cam.astype(np.float32)).resize(xray.size, Image.Resampling.BICUBIC)
     return np.asarray(cam).clip(0, 1), score
 
@@ -73,9 +84,9 @@ def save_hero(model: torch.nn.Module, size: int, labels: Path | None) -> None:
     fade = (fade * fade * (3 - 2 * fade))[:, None]
     save_layer(np.full((*grey.shape, 3), HERO_INK), 0.9 * density * fade, "hero-hand.webp", 1400)
 
-    cam, score = heat_of(xray, model, size)
+    cam, score = heat_of(xray, model, size, blur=HERO_BLUR)
     cam = cam[pixels[1]:pixels[3], pixels[0]:pixels[2]]
-    save_layer(colorize(cam), 0.6 * ((cam - 0.2) / 0.8).clip(0, 1), "hero-heat.webp", 500)
+    save_layer(colorize(cam), 0.5 * ((cam - 0.15) / 0.85).clip(0, 1) ** 1.5, "hero-heat.webp", 500)
     print(f"{HERO}: raw model score {score:.4f}")
 
     boxes = []

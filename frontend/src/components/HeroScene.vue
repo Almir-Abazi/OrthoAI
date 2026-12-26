@@ -113,7 +113,7 @@ onBeforeUnmount(() => {
   animation: show var(--layer-time) linear var(--boxes-at);
 }
 .playing .boxes :deep(.box) {
-  animation-delay: var(--boxes-at);
+  animation: settle 360ms var(--ease-out) var(--boxes-at);
 }
 .playing .heat {
   animation: show var(--layer-time) linear var(--heat-at);
@@ -130,6 +130,12 @@ onBeforeUnmount(() => {
 @keyframes enter {
   from {
     transform: translateY(36px) rotateY(-32deg) rotateX(12deg) scale(0.94);
+  }
+}
+@keyframes settle {
+  from {
+    opacity: 0;
+    scale: 1.25;
   }
 }
 @keyframes show {

@@ -279,6 +279,12 @@ def main() -> int:
                   a["detections"] == [] and a["detector_checkpoint"] is None)
             skip("the box geometry checks", "no detector checkpoint loaded")
 
+        from datetime import datetime as _dt
+        stamps = {"upload": up["created_at"], "analysis": a["created_at"]}
+        check("every timestamp says what time zone it is in",
+              all(_dt.fromisoformat(v).tzinfo is not None for v in stamps.values()),
+              " ".join(f"{k}={v}" for k, v in stamps.items()))
+
         print("\n-- the derived images --")
         r = client.get(a["gradcam_url"])
         check("the Grad-CAM overlay is served as a PNG",

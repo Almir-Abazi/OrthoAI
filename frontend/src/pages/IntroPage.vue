@@ -27,6 +27,7 @@ const TEST = {
   falseAlarms: 28,
   heatmapHits: 12,
 }
+const YOLO = { found: 45, right: 65 }
 
 const page = ref(null)
 let observer
@@ -96,6 +97,10 @@ onBeforeUnmount(() => observer?.disconnect())
           <h2>Where is the fracture?</h2>
           <p v-if="detection && detectionPicture" class="lead">
             The box marks the place where the detection model (YOLO) sees a fracture. The number is its confidence.
+          </p>
+          <p v-if="detection && detectionPicture" class="muted">
+            This is a good example. On the test X-rays it finds {{ YOLO.found }}% of the marked fractures, and
+            {{ YOLO.right }}% of its boxes are right.
           </p>
           <p v-else class="lead">
             A second model (YOLO) is learning to draw a box around the place where it sees a fracture.

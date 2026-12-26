@@ -27,18 +27,6 @@ const place = (box) => ({
     0 0 0 1px var(--color-viewer),
     0 0 0 4px var(--color-detection),
     0 0 0 5px var(--color-viewer);
-  animation: settle 360ms var(--ease-out);
-}
-@keyframes settle {
-  from {
-    opacity: 0;
-    scale: 1.25;
-  }
-}
-@media print {
-  .box {
-    animation: none;
-  }
 }
 .label {
   position: absolute;
@@ -60,12 +48,5 @@ const place = (box) => ({
 .label.end {
   right: -4px;
   left: auto;
-}
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
 }
 </style>

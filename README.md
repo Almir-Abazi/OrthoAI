@@ -9,8 +9,9 @@ preliminary report.
 
 ## Status
 
-Phases 1-7 of 10, dataset, split, classifier, quantified Grad-CAM, calibration with a review
-state, the FastAPI + PostgreSQL backend, and the Vue page on top of it. The classifier is trained and the numbers below are
+Phases 1-8 of 10, dataset, split, classifier, quantified Grad-CAM, calibration with a review
+state, the FastAPI + PostgreSQL backend, the Vue page on top of it, and a trained YOLO detector.
+DICOM upload (part of Phase 10) is in as well. Both models are trained and every number below is
 measured on the held-out test split.
 
 **Dataset:** FracAtlas, 4,083 X-rays, 719 fractured / 3,364 non-fractured (1:4.7), 924 annotated bounding boxes with segmentation masks.
@@ -131,8 +132,8 @@ is on the wrong structure entirely: the metacarpals instead of the wrist, the el
 of the forearm, the ribs instead of the shoulder.
 
 So Grad-CAM is usable as an explanation of where the model looked, and **not** as a detector.
-Drawing a box around a fracture is Phase 8's job (YOLO), and this measurement is the reason
-it is a separate phase rather than a nice-to-have.
+Drawing a box around a fracture is the [detector's](#detection-yolo) job, and this measurement
+is the reason it is a separate model rather than a nice-to-have.
 
 ## Confidence and the review state
 
@@ -333,8 +334,14 @@ probability, and must not be mixed with it.
 
 `ultralytics` ships in the API image, so the containerised demo draws boxes
 like everything else. The import is still lazy, because the API also runs from
-a host virtualenv that may not have it; there the Detection tab is empty rather
-than the server failing to start.
+a host virtualenv that may not have it; there the YOLO overlay simply draws
+nothing rather than the server failing to start.
+
+The gate was exercised for real rather than only unit-tested: through the whole
+3 h 28 m run the container logged `refusing to serve boxes from a model that is
+still training`, and once the run wrote `summary.json` the rebuilt container
+logged the checkpoint and served a box on the first upload - `IMG0004207`,
+classifier 0.832, one box at detector confidence 0.702, detection in 81 ms.
 
 ### Running it with Docker
 
@@ -399,10 +406,10 @@ validation did not flatter the result.
 Numbers come from `reports/test_metrics.json`, `reports/gradcam_metrics.json` and
 `reports/calibration.json`, all regenerable with the three commands above.
 
-**Not yet measured:** cross-dataset validation on MURA (Phase 9) and detection mAP
-(Phase 8). Nothing here is claimed for them.
+**Not yet measured:** cross-dataset validation on MURA (Phase 9). Nothing here is claimed
+for it.
 
-## Detection (YOLO) - prepared, not yet trained
+## Detection (YOLO)
 
 The classifier says whether there is a fracture; Grad-CAM was supposed to say
 where, and [measured honestly](#what-it-actually-scores) it does not - its IoU
@@ -484,8 +491,57 @@ whole thing is a matter of minutes rather than hours.
 
 The smoke run completes in 1.2 minutes and reaches mAP50 0.0006, which is
 nothing and is meant to be: two epochs on 55 images proves the pipeline runs and
-proves nothing else. **No full run has been done, so there is no mAP to report
-and none is claimed.**
+proves nothing else.
+
+### What the detector actually scores
+
+The full run finished on 26 December: 100 epochs at 640 px on this laptop's CPU,
+**3 h 28 m**, 125 s an epoch. `best.pt` is **epoch 85**, chosen by ultralytics on
+validation fitness.
+
+```powershell
+.venv\Scripts\python ml/src/eval_yolo.py --run ml/models/yolo/yolo11n-640
+```
+
+| | val (120 images) | test (106 images, 133 boxes) |
+|---|---|---|
+| **mAP50** | 0.5866 | **0.4922** |
+| **mAP50-95** | 0.2516 | **0.1966** |
+| precision @ conf 0.364 | 0.8111 | **0.6541** |
+| recall @ conf 0.364 | 0.5290 | **0.4511** |
+| F1 @ conf 0.364 | 0.6403 | 0.5340 |
+
+**The confidence threshold was chosen on validation and not retuned.** mAP averages over the
+whole precision-recall curve, so it needs no threshold and involves no choice made on test.
+Precision and recall do: 0.364 is the best-F1 point of the *validation* curve, read off the
+test curves unchanged. Had the threshold been picked on test instead, F1 would read 0.5638 at
+conf 0.326 - the 0.03 difference is what the discipline costs, and it is the honest number
+that is reported.
+
+One disclosure, because it is the kind of thing that is easy to leave out: **the test split was
+read twice for this run.** Once at 17:22 while `eval_yolo.py` itself was being debugged, before
+training finished, and once at 17:34 for the numbers above. `best.pt` held the same weights both
+times - epoch 85 finished at 17:03 and no later epoch beat it - and the two passes returned
+identical numbers. No choice was made from either: the threshold rule, the weights selection and
+the model were all fixed in code beforehand and none was changed after. `--no-test` now stops a
+debugging run before the test pass so it cannot happen again.
+
+**What this means in plain terms: when a fracture is there, the box lands on it about 45% of
+the time, and about two thirds of the boxes it draws are real.** That is a working detector
+and a weak one. It is still the first thing in this project that localises at all: 45% of the
+annotated fractures get a box overlapping the annotation by at least half (recall is counted at
+IoU 0.5), where Grad-CAM's heat region averaged IoU 0.029 and
+[lost to a box drawn in the middle of the image](#what-it-actually-scores). The two numbers are
+not the same measurement and are not presented as one - mAP averages precision over IoU
+thresholds, Grad-CAM's 0.029 is a mean IoU - but the gap between "finds half of them, in the
+right place" and "worse than a fixed centre box" is not a measurement artefact.
+
+The concrete failure is visible in the demo candidates: of the 54 fractured hand radiographs
+in the test split without metal hardware, **20 get no box at all**, including images the
+classifier is sure about - `IMG0001739` scores 0.9448 for fracture and the detector draws
+nothing. The classifier and the detector disagree often enough that the page must not present
+the box as a confirmation. It does not: the box is an indication, and the verdict,
+the confidence and the review state all come from the classifier alone.
 
 ### The licence, and what was decided
 
@@ -501,9 +557,9 @@ That is a strong copyleft licence and it reaches further than most:
 
 **Decided on 26 December: ship ultralytics in the API image and license the
 whole project AGPL-3.0.** The source is public anyway, so section 13 costs
-nothing in practice, and the alternative - a Detection tab that works on the
-developer's machine but is empty in the demo everyone actually sees - was not
-worth the licence gymnastics.
+nothing in practice, and the alternative - boxes that appear on the developer's
+machine and nowhere in the demo everyone actually sees - was not worth the
+licence gymnastics.
 
 The cost is worth stating rather than glossing: nobody can reuse this in
 something closed, and some employers' policies steer clear of AGPL code, which
@@ -512,17 +568,20 @@ taken was exporting the trained model to ONNX and serving it with
 `onnxruntime` (MIT), which removes the library from the running application
 though it is genuinely unclear whether it settles the question entirely.
 
-### What this is honestly expected to add
+### Why it is not better than this
 
-It should localise better than Grad-CAM, because Grad-CAM was never trained to
-localise - it explains a classifier's decision and was then measured, fairly,
-against a job it was not given. A detector optimises box overlap directly.
-
-Whether the mAP will be presentable is unknown and will not be guessed here.
 504 training images with 653 boxes is very little for detection, the targets are
 under 1% of the image, and the classifier itself only reaches 0.92 AUC on the
-easier question. The number will be whatever it is and will be reported as
-such, including if it is poor.
+easier question of whether a fracture is present at all. The drop from 0.5866
+mAP50 on validation to 0.4922 on test is the size of gap 120 validation images
+can hide. More data would help more than a bigger model: `yolo11n` is not the
+thing limiting this.
+
+It does do the one thing it was brought in for. Grad-CAM was never trained to
+localise - it explains a classifier's decision and was then measured, fairly,
+against a job it was not given, and lost to a box drawn in the middle of the
+image. A detector optimises box overlap directly, and this one beats that
+baseline.
 
 ## Running the demo
 
@@ -638,3 +697,11 @@ when a model had loaded and produced a 500 when none had; it is now set in
 ## Roadmap (not built)
 
 Bone segmentation · multi-view analysis · PACS/RIS integration · healing-progress monitoring
+
+**DICOM support is deliberately basic.** Single-frame greyscale only: multi-frame studies,
+colour DICOM and every compressed transfer syntax are refused rather than half-handled, because
+decoding JPEG-in-DICOM needs pylibjpeg or GDCM and nothing here justifies the dependency. There
+is no de-identification step either, and none is needed, because the headers are never kept:
+the pixels are converted and the original file is dropped. An actual PACS integration would have
+to do the opposite - preserve the study, the series and the identifiers - and that is listed
+above as not built.
