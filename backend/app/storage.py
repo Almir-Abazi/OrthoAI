@@ -7,6 +7,7 @@ from pathlib import Path
 
 from PIL import Image, UnidentifiedImageError
 
+from image_io import to_rgb8
 from . import config
 
 _FORMAT_FOR_EXT = {"jpg": "JPEG", "jpeg": "JPEG", "png": "PNG"}
@@ -76,7 +77,7 @@ def decode_image(data: bytes) -> tuple[Image.Image, str, int, int]:
                              f"not as one of: {allowed}.")
 
     with Image.open(io.BytesIO(data)) as im:
-        image = im.convert("RGB")
+        image = to_rgb8(im)
         width, height = im.size
     return image, fmt, width, height
 
@@ -104,7 +105,7 @@ XRAY_MAX_SATURATION = 0.05
 def mean_saturation(image: "Image.Image") -> float:
     import numpy as np
 
-    arr = np.asarray(image.convert("RGB").resize((128, 128)), dtype=np.float32)
+    arr = np.asarray(to_rgb8(image).resize((128, 128)), dtype=np.float32)
     mx = arr.max(axis=2)
     mn = arr.min(axis=2)
     return float(np.mean(np.where(mx > 0, (mx - mn) / np.maximum(mx, 1e-6), 0.0)))

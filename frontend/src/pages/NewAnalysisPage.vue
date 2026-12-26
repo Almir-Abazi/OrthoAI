@@ -24,6 +24,8 @@ const duplicate = ref(false)
 const loadError = ref('')
 const serviceProblem = ref('')
 const resultHeading = ref(null)
+const viewer = ref(null)
+const report = ref(null)
 
 let run = 0
 
@@ -122,9 +124,13 @@ onBeforeUnmount(clearFile)
 
     <template v-if="result">
       <div class="layout">
-        <AnalysisViewer :key="result.id" :analysis="result" />
+        <AnalysisViewer :key="result.id" ref="viewer" :analysis="result" />
         <div class="side-column">
-          <ResultPanel :analysis="result" />
+          <ResultPanel
+            :analysis="result"
+            @show-detection="viewer.show('detection')"
+            @show-report="report.show()"
+          />
           <FeedbackPanel :key="result.id" :analysis="result" @saved="addFeedback" />
         </div>
       </div>
@@ -132,7 +138,7 @@ onBeforeUnmount(clearFile)
         This exact image was uploaded before.
         <RouterLink to="/history">See the history</RouterLink>
       </p>
-      <ReportPanel :analysis="result" />
+      <ReportPanel ref="report" :analysis="result" />
     </template>
     <div v-else-if="loadError" class="notice notice-error" role="alert">
       <p>{{ loadError }}</p>

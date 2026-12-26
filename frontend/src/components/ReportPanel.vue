@@ -1,9 +1,19 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 
 import { dateTime, feedbackText, latestFeedback, percent, verdictOf } from '../format.js'
 
 const props = defineProps({ analysis: { type: Object, required: true } })
+
+const root = ref(null)
+const heading = ref(null)
+
+function show() {
+  const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  root.value.scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' })
+  heading.value.focus({ preventScroll: true })
+}
+defineExpose({ show })
 
 const rows = computed(() => {
   const a = props.analysis
@@ -24,8 +34,8 @@ const rows = computed(() => {
 </script>
 
 <template>
-  <section class="panel report" aria-labelledby="report-title">
-    <h2 id="report-title">Preliminary report</h2>
+  <section ref="root" class="panel report" aria-labelledby="report-title">
+    <h2 id="report-title" ref="heading" tabindex="-1">Preliminary report</h2>
     <dl>
       <div v-for="[term, value] in rows" :key="term">
         <dt>{{ term }}</dt>
@@ -40,6 +50,10 @@ const rows = computed(() => {
 .report {
   display: grid;
   gap: var(--space-md);
+  scroll-margin-top: var(--space-md);
+}
+h2:focus {
+  outline: none;
 }
 dl {
   margin: 0;

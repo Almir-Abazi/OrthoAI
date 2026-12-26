@@ -14,6 +14,7 @@ from PIL import Image, ImageDraw
 sys.path.insert(0, str(Path(__file__).parent))
 from dataset import IMAGENET_MEAN, IMAGENET_STD, build_transforms
 from dataset_utils import load_boxes, load_labels
+from image_io import to_rgb8
 
 GT_COLOUR = (45, 212, 191)
 CAM_COLOUR = (245, 179, 66)
@@ -213,7 +214,7 @@ def denormalise(x: torch.Tensor) -> Image.Image:
 
 def overlay(base: Image.Image, cam: np.ndarray, gt_boxes=None, pred_box=None,
             peak=None, alpha: float = 0.6, floor: float = 0.2) -> Image.Image:
-    img = np.asarray(base.convert("RGB"), dtype=np.float32)
+    img = np.asarray(to_rgb8(base), dtype=np.float32)
     heat = colorize(cam).astype(np.float32)
     a = (alpha * np.clip((cam - floor) / max(1e-6, 1 - floor), 0, 1))[..., None]
     out = Image.fromarray((img * (1 - a) + heat * a).astype(np.uint8))
@@ -344,7 +345,7 @@ def main() -> int:
     boxes = load_boxes(args.data_root).get(path.name, [])
 
     with Image.open(path) as im:
-        img = im.convert("RGB")
+        img = to_rgb8(im)
     gt_boxes = boxes_to_unit(boxes, *img.size)
     x = build_transforms(size, train=False)(img).unsqueeze(0)
 

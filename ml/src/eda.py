@@ -12,6 +12,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from PIL import Image, ImageDraw
+from image_io import to_rgb8
 
 PALETTE = {"fractured": "#FF9A8A", "non_fractured": "#2DD4BF", "accent": "#2DD4BF"}
 
@@ -106,7 +107,7 @@ def figure_samples(root: Path, records: list[dict], boxes: dict, outdir: Path) -
     fig, axes = plt.subplots(2, 4, figsize=(14, 7))
     for ax, r in zip(axes.ravel(), picks):
         with Image.open(root / r["path"]) as im:
-            im = im.convert("RGB")
+            im = to_rgb8(im)
             draw = ImageDraw.Draw(im)
             for b in boxes[r["image_id"]]:
                 x, y, w, h = b["bbox"]

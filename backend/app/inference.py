@@ -14,6 +14,7 @@ import torch
 from PIL import Image
 
 from . import config
+from image_io import to_rgb8
 
 log = logging.getLogger("orthoai")
 
@@ -141,7 +142,7 @@ class ModelService:
         from gradcam import denormalise, overlay
 
         tf = build_transforms(self.size, train=False)
-        x = tf(image.convert("RGB")).unsqueeze(0)
+        x = tf(to_rgb8(image)).unsqueeze(0)
 
         started = time.perf_counter()
         with self._lock:

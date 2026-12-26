@@ -2,22 +2,29 @@
 import { computed, ref } from 'vue'
 
 import { fileUrl } from '../api.js'
+import { detectionsOf } from '../format.js'
 import DetectionBoxes from './DetectionBoxes.vue'
 import XrayFrame from './XrayFrame.vue'
 
 const props = defineProps({ analysis: { type: Object, required: true } })
 
-const detections = computed(() =>
-  props.analysis.detector_checkpoint ? props.analysis.detections : null,
-)
+const detections = computed(() => detectionsOf(props.analysis))
 
 const TABS = [
   { id: 'original', label: 'Original' },
   { id: 'gradcam', label: 'Grad-CAM' },
   { id: 'detection', label: 'Detection' },
 ]
-const active = ref('gradcam')
+const active = ref('original')
 const buttons = ref([])
+const root = ref(null)
+
+function show(id) {
+  active.value = id
+  root.value.scrollIntoView({ block: 'nearest' })
+  buttons.value[TABS.findIndex((t) => t.id === id)].focus({ preventScroll: true })
+}
+defineExpose({ show })
 
 function move(step) {
   const next = (TABS.findIndex((t) => t.id === active.value) + step + TABS.length) % TABS.length
@@ -27,7 +34,7 @@ function move(step) {
 </script>
 
 <template>
-  <section class="panel viewer" aria-label="X-ray">
+  <section ref="root" class="panel viewer" aria-label="X-ray">
     <div
       class="tabs"
       role="tablist"
@@ -53,8 +60,8 @@ function move(step) {
     </div>
     <div id="xray-view" class="view" role="tabpanel" :aria-labelledby="`tab-${active}`">
       <div v-if="active === 'detection' && !detections" class="unavailable">
-        <h2>Detection is not available yet</h2>
-        <p>Boxes around a fracture come from a second model, which is not ready.</p>
+        <h2>Detection is not available</h2>
+        <p>No detection model has checked this image.</p>
       </div>
       <XrayFrame
         v-show="active !== 'detection' || detections"

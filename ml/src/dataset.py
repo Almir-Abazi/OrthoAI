@@ -3,6 +3,7 @@ from pathlib import Path
 
 import torch
 from PIL import Image, ImageFile
+from image_io import to_rgb8
 from torch.utils.data import Dataset
 from torchvision import transforms
 
@@ -62,7 +63,7 @@ class FracAtlasDataset(Dataset):
     def __getitem__(self, idx: int):
         row = self.rows[idx]
         with Image.open(self.data_root / row["path"]) as im:
-            img = self.tf(im.convert("RGB"))
+            img = self.tf(to_rgb8(im))
         label = torch.tensor(float(row["fractured"]), dtype=torch.float32)
         return img, label
 

@@ -1,10 +1,11 @@
 <script setup>
 import { computed } from 'vue'
 
-import { percent, verdictOf } from '../format.js'
+import { detectionText, percent, verdictOf } from '../format.js'
 import ConfidenceBar from './ConfidenceBar.vue'
 
 const props = defineProps({ analysis: { type: Object, required: true } })
+defineEmits(['show-detection', 'show-report'])
 const verdict = computed(() => verdictOf(props.analysis))
 </script>
 
@@ -23,6 +24,10 @@ const verdict = computed(() => verdictOf(props.analysis))
       <span>estimated chance of a fracture</span>
     </p>
     <ConfidenceBar :probability="analysis.probability" :lo="analysis.review_lo" :hi="analysis.review_hi" />
+    <div class="actions">
+      <button type="button" class="btn" @click="$emit('show-detection')">{{ detectionText(analysis) }}</button>
+      <button type="button" class="btn" @click="$emit('show-report')">View report</button>
+    </div>
   </section>
 </template>
 
@@ -30,6 +35,15 @@ const verdict = computed(() => verdictOf(props.analysis))
 .result {
   display: grid;
   gap: var(--space-md);
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+}
+.actions .btn {
+  flex: 1 1 auto;
+  padding-inline: var(--space-md);
 }
 .state {
   display: grid;

@@ -32,6 +32,15 @@ export function verdictOf(analysis) {
   return { ...verdict, tone: 'plain', explain: 'Do not trust this answer: the picture does not look like an X-ray.' }
 }
 
+export const detectionsOf = (analysis) => (analysis.detector_checkpoint ? analysis.detections : null)
+
+export function detectionText(analysis) {
+  const boxes = detectionsOf(analysis)
+  if (!boxes) return 'Detection: not available'
+  if (!boxes.length) return 'Detection: no area marked'
+  return `Detection: ${boxes.length} ${boxes.length === 1 ? 'area' : 'areas'} marked`
+}
+
 export function percent(p) {
   if (p > 0 && p < 0.01) return '<1%'
   if (p < 1 && p > 0.99) return '>99%'

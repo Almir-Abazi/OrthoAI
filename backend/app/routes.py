@@ -10,6 +10,7 @@ from fastapi.responses import FileResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
+from image_io import to_rgb8
 from . import config, storage
 from .db import get_session
 from .detection import detector
@@ -86,7 +87,7 @@ def backfill_xray_flags(log=None, limit: int = 5000) -> int:
                 continue
             try:
                 with Image.open(path) as im:
-                    plausible, warning = storage.xray_plausibility(im.convert("RGB"))
+                    plausible, warning = storage.xray_plausibility(to_rgb8(im))
             except Exception as exc:
                 if log:
                     log.warning("backfill skipped %s: %s", row.id, exc)
@@ -165,7 +166,7 @@ def analyze(body: AnalyzeIn, session: Session = Depends(get_session)) -> Analysi
     from PIL import Image
 
     with Image.open(path) as im:
-        image = im.convert("RGB")
+        image = to_rgb8(im)
 
     detected = detector.available
     boxes, detect_ms = [], 0

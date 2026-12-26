@@ -588,6 +588,17 @@ upload, so the history marks the case too. The check catches a colour photograph
 **nothing else**: a grayscale picture of a face, a document or a cat passes silently and gets
 a number.
 
+**16-bit PNGs are rescaled, not clipped.** Pillow's `convert("RGB")` maps
+modes `I;16`, `I` and `F` to 8 bits by cutting everything above 255, so a
+16-bit radiograph used to reach the model as a near-white rectangle - 98.6% of
+pixels white, mean 39 to 252 - and got a confident answer about nothing, with
+no error anywhere. DICOM and PACS exports are routinely 16-bit. Every
+conversion in the project now goes through `ml/src/image_io.to_rgb8`, which
+windows high-bit-depth data on its own 0.5-99.5 percentiles. The same X-ray as
+8-bit and as 16-bit PNG now scores 0.9936 and 0.9931. Images that are already
+8-bit take the old path byte for byte, checked on 80 real test images, so the
+measured results above are unaffected.
+
 Everything else was tried and none of it crashes the server: a `.txt` file, an executable
 renamed `.jpg`, an empty file, a JPEG cut to a third of its bytes, a 1×1 image, 4000×4000,
 RGBA, CMYK, progressive JPEG and an 11 MB upload. The first three and the oversized one are

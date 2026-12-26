@@ -58,6 +58,7 @@ def main() -> int:
     from fastapi.testclient import TestClient
 
     from app.main import app
+    from image_io import to_rgb8
 
     with TestClient(app) as client:
         print("\n-- health --")
@@ -230,6 +231,50 @@ def main() -> int:
               len(got["feedback"]) == 2, str(len(got["feedback"])))
         check("the model's own verdict is unchanged by the feedback",
               got["verdict"] == a["verdict"] and got["probability"] == a["probability"])
+
+        print("\n-- 16-bit input --")
+        import io as _io
+
+        import numpy as _np
+        from PIL import Image as _Image
+
+        with _Image.open(args.image) as _src:
+            grey = _np.asarray(_src.convert("L"), dtype=_np.uint8)
+        buf8, buf16 = _io.BytesIO(), _io.BytesIO()
+        _Image.fromarray(grey, mode="L").save(buf8, format="PNG")
+        _Image.fromarray(grey.astype(_np.uint16) * 257).save(buf16, format="PNG")
+
+        probs = {}
+        for tag, buf in (("8-bit", buf8), ("16-bit", buf16)):
+            up16 = client.post("/upload",
+                               files={"file": (f"{tag}.png", buf.getvalue(), "image/png")})
+            if not check(f"a {tag} PNG is accepted", up16.status_code == 200,
+                         up16.text[:110]):
+                continue
+            uid = up16.json()["id"]
+            check(f"a {tag} X-ray is not flagged as a colour photo",
+                  up16.json()["looks_like_xray"] is True,
+                  str(up16.json()["input_warning"]))
+            res = client.post("/analyze", json={"upload_id": uid})
+            if not check(f"a {tag} PNG analyses", res.status_code == 200, res.text[:110]):
+                continue
+            probs[tag] = res.json()["probability"]
+            served = client.get(res.json()["image_url"])
+            with _Image.open(_io.BytesIO(served.content)) as _got:
+                arr = _np.asarray(to_rgb8(_got))
+            white = (arr >= 250).all(axis=2).mean()
+            check(f"the stored {tag} image still carries the picture", white < 0.10,
+                  f"{white * 100:.1f}% white")
+            gc = client.get(res.json()["gradcam_url"])
+            check(f"Grad-CAM renders over the {tag} image",
+                  gc.status_code == 200 and gc.content[:8] == b"\x89PNG\r\n\x1a\x0a"[:8],
+                  str(gc.status_code))
+
+        if len(probs) == 2:
+            gap = abs(probs["8-bit"] - probs["16-bit"])
+            print(f"       -> 8-bit p={probs['8-bit']:.4f}   "
+                  f"16-bit p={probs['16-bit']:.4f}   gap {gap:.4f}")
+            check("16-bit and 8-bit of the same picture agree", gap < 0.05, f"gap {gap:.4f}")
 
         print("\n-- the detector-failure path --")
         if detector.available:

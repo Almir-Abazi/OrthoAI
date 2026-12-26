@@ -18,6 +18,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 import gradcam as G
 from dataset import build_transforms
 from dataset_utils import load_boxes
+from image_io import to_rgb8
 
 SWEEP = (0.3, 0.4, 0.5, 0.6, 0.7)
 
@@ -128,7 +129,7 @@ def main() -> int:
     with G.GradCAM(model, args.layer) as cam_fn:
         for i, row in enumerate(rows, 1):
             with Image.open(args.data_root / row["path"]) as im:
-                img = im.convert("RGB")
+                img = to_rgb8(im)
             gt = G.boxes_to_unit(boxes_by_image.get(row["image_id"], []), *img.size)
             if not gt:
                 continue

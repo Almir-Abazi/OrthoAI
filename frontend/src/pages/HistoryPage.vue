@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
-import { getHistory } from '../api.js'
+import { fileUrl, getHistory } from '../api.js'
 import VerdictTag from '../components/VerdictTag.vue'
 import { dateTime, feedbackText, latestFeedback, percent } from '../format.js'
 
@@ -111,7 +111,12 @@ const feedbackOf = (item) => {
         <tbody>
           <tr v-for="item in data.items" :key="item.id">
             <td class="image">
-              <RouterLink :to="{ name: 'new', query: { analysis: item.id } }">{{ item.original_filename }}</RouterLink>
+              <RouterLink :to="{ name: 'new', query: { analysis: item.id } }">
+                <span class="thumb">
+                  <img :src="fileUrl(item.image_url)" alt="" loading="lazy" @error="$event.target.hidden = true" />
+                </span>
+                <span class="name">{{ item.original_filename }}</span>
+              </RouterLink>
             </td>
             <td>
               <VerdictTag :analysis="item" />
@@ -180,6 +185,29 @@ td {
   max-width: 18rem;
   overflow-wrap: anywhere;
   font-weight: 600;
+}
+.image a {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  text-decoration: none;
+}
+.name {
+  min-width: 0;
+  text-decoration: underline;
+}
+.thumb {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--color-viewer);
+}
+.thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 .not-xray {
   display: block;
