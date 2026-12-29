@@ -98,6 +98,17 @@ Image-level (no patient IDs exist), stratified on (fractured, body_part), 70/15/
 `build_split.py` asserts at build time that no image is in two splits and no identical content
 crosses splits. Output: `data/splits/{train,val,test}.csv` + `split_summary.json` (committed).
 
+**This does not separate patients.** Consecutive image numbers are often two views of the same body
+part, and 229 of the 608 test images have such a neighbour in training ([REPORT.md](REPORT.md), section
+2). `build_split.py --group-neighbours` keeps them together. Its output is in `data/splits_grouped/`:
+1,509 groups, seed 42, not used by the published models.
+
+| grouped split | images | fractured | rate | boxes |
+|---|---|---|---|---|
+| train | 2,823 | 508 | 18.0% | 654 |
+| val | 622 | 102 | 16.4% | 143 |
+| test | 638 | 109 | 17.1% | 127 |
+
 ## MURA (external validation, Phase 9)
 
 - Request access: https://stanfordmlgroup.github.io/competitions/mura/

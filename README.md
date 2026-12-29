@@ -53,7 +53,8 @@ was all measured, and what is wrong with it).
 ## Results
 
 Data: **FracAtlas**, 4,083 X-rays, 719 with a fracture. Everything below is from the **test**
-set (608 images, 106 with a fracture), which the models never saw. Raw numbers: `reports/*.json`.
+set (608 images, 106 with a fracture). The models never saw these images, but may have seen other
+X-rays of the same patients (limitation 1). Raw numbers: `reports/*.json`.
 
 **The best result: when the app says "no fracture", it is right 201 times out of 203 (99.0%, 95%
 interval 96.5-99.9%).** Always saying "no fracture" would be right 83% of the time.
@@ -128,8 +129,12 @@ never changes the verdict, which comes from the first model alone.
 
 ## Limitations
 
-1. **The split may be slightly leaky.** FracAtlas does not say which X-rays belong to the same
-   patient, so one patient can be in both the training and test sets. **0.9215 may be a little too good.**
+1. **Some test X-rays probably have a partner in training.** FracAtlas has no patient IDs, but
+   consecutive image numbers are often two views of the same body part. 229 of the 608 test images have
+   such a neighbour in the training set, against about 13% expected by chance, so roughly **1 in 4** is
+   probably affected. This is inferred from the numbering, not proven. **The results above, 0.9215
+   included, are probably too good**, by an amount not measured yet. A split that keeps neighbours
+   together is ready, and the models have not been retrained on it: [docs/RETRAIN.md](docs/RETRAIN.md).
 2. **Tested on one dataset only.** An external test is planned and not done.
 3. **Half of all cases go to a doctor.** Useful, but far from automatic.
 4. **It does not know what a bone is.** A grayscale photo of a cat also gets a probability; the

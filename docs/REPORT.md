@@ -26,9 +26,18 @@ ships no patient identifiers, so there is no way to guarantee that two radiograp
 patient landed in different splits, and a dataset of 4,083 images from three hospitals almost
 certainly contains repeat patients. What the split does guarantee is that byte-identical
 images never straddle train and test: 12 such duplicate groups (27 images) were found by hash
-and kept together. **So the reported test AUC of 0.9215 may be slightly optimistic**, by an
-amount nobody can measure from this dataset alone. The honest test of that is an external
-dataset, which is section 9.
+and kept together.
+
+**The image numbers show that this is not enough.** Consecutive numbers are often two views of the
+same body part. 229 of the 608 test images (38%) have a neighbour, number +1 or -1, in the training
+set with the same body part, the same fracture label and the opposite view (one frontal, one lateral).
+Images 5 to 40 numbers apart match that way only about 13% of the time. So roughly **1 in 4 test images
+probably has its partner in training**. This is inferred from the numbering, not proven.
+
+**So the test results in this report, the AUC of 0.9215 included, are probably too good.** How much can
+be estimated by retraining on a split that keeps neighbours together. That split is ready in
+`data/splits_grouped/` (0 of 638 test images have such a neighbour), and the models have **not** been
+retrained on it yet: [RETRAIN.md](RETRAIN.md). An external dataset (section 9) remains the stronger test.
 
 59 of the dataset's JPEG files are truncated. They are read with Pillow's
 `LOAD_TRUNCATED_IMAGES`, which fills the missing rows with grey, in training, evaluation and
@@ -248,8 +257,8 @@ probability, and never affects the verdict. The page shows the box as an indicat
 Asked because referring half of all cases is the project's weakest practical number, and the
 target discussed was about 70/30. Measured on **validation only**, out of fold: 5 grouped folds
 inside val, with a small logistic combiner **and** the review band both refitted on four folds
-and applied to the fifth, groups kept whole so duplicates and multi-view studies cannot leak
-across folds.
+and applied to the fifth. Identical images are kept in one fold, but neighbouring views of the same
+body part are not.
 
 | combination | referred | 95% CI | missed | precision |
 |---|---|---|---|---|
@@ -323,8 +332,8 @@ answer actually deployed for this.
 
 ## 12. Limitations
 
-1. **Image-level split** (section 2): the same patient may appear in several splits, so 0.9215
-   may be slightly optimistic by an unmeasurable amount.
+1. **Image-level split** (section 2): roughly 1 in 4 test images probably has another view of the same
+   body part in training, so 0.9215 is probably too good, by an amount not measured yet.
 2. **No external validation** (section 9): generalisation outside FracAtlas is unmeasured.
 3. **Half of all cases go to a doctor.** That is the honest capability of a 0.92-AUC model on
    targets covering under 1% of the image, not a bug, but it limits how useful the tool is.
@@ -348,7 +357,8 @@ answer actually deployed for this.
 
 Ordered by what would actually help:
 
-1. **An external test set**, which is the only way to put a number on limitation 1.
+1. **Retraining on the grouped split** ([RETRAIN.md](RETRAIN.md)), which puts a number on limitation 1,
+   and then **an external test set**.
 2. **More annotated boxes.** 653 training boxes is the thing limiting the detector; `yolo11n`
    is not.
 3. **A recall-first operating point** chosen on validation against an explicit recall target
