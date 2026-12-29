@@ -52,6 +52,9 @@ was all measured, and what is wrong with it).
 Data: **FracAtlas**, 4,083 X-rays, 719 with a fracture. Everything below is from the **test**
 set (608 images, 106 with a fracture), which the models never saw. Raw numbers: `reports/*.json`.
 
+**The best result: when the app says "no fracture", it is right 201 times out of 203 (99.0%, 95%
+interval 96.5-99.9%).** Always saying "no fracture" would be right 83% of the time.
+
 ### Does it find fractures? (DenseNet121)
 
 The cut-off between "fracture" and "no fracture" was picked on the validation set, then used on
@@ -74,7 +77,9 @@ This is the answer to the problem above. Two thresholds, 0.02 and 0.34, cut out 
 | | value | in plain words |
 |---|---|---|
 | Decides by itself | 51.1% | 311 of 608 images; the other 297 go to a doctor |
-| Accuracy on those | 0.9035 | 281 of the 311 it answered were right |
+| "No fracture" is right | 99.0% | 201 of 203 |
+| "Possible fracture" is right | 74.1% | 80 of 108; the other 28 are false alarms |
+| Accuracy on both together | 0.9035 | 281 of 311, no better than answering everything (0.9062) |
 | Fractures still missed | 2 of 106 | down from 31 |
 | Calibration error | 0.13 → 0.04 | its stated confidence is now roughly honest |
 

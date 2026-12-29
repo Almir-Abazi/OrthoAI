@@ -124,6 +124,11 @@ Both thresholds were fixed on validation before test was looked at.
 | fractures confidently missed | 5 of 109 (4.6%) | **2 of 106 (1.9%)** |
 | precision of confident fracture calls | 0.7043 | **0.7407** |
 
+**The strongest number is the "no fracture" answer: right for 201 of 203 test images, 99.0%, 95%
+interval 96.5-99.9%.** Always answering "no fracture" would be right 83% of the time on this test
+set. Accuracy on everything the band decides (0.9035) is no better than the accuracy of answering
+every image (0.9062), so it is not the number that shows what the band is good for.
+
 Confident misses fall from 28 to 2. The price is that the app asks a doctor about roughly half
 of everything.
 
