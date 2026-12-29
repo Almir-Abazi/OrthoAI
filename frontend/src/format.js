@@ -1,6 +1,6 @@
 export const VERDICTS = {
   fracture: {
-    label: 'Fracture likely',
+    label: 'Possible fracture',
     answer: 'Fracture',
     tone: 'fracture',
     explain: 'The model finds signs of a fracture in this image.',
