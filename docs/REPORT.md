@@ -62,6 +62,19 @@ The decision threshold is tuned for F1 on validation and applied to test unchang
 
 Confusion matrix at 0.705: 476 TN, 26 FP, 31 FN, 75 TP.
 
+Per body part, at 0.705:
+
+| body part | fractures found | healthy images flagged |
+|---|---|---|
+| hand | 45 of 56 | 20 of 134 |
+| leg | 20 of 32 | 2 of 285 |
+| several parts in one image | 9 of 16 | 4 of 44 |
+| hip | 1 of 1 | 0 of 26 |
+| shoulder | 0 of 1 | 0 of 13 |
+
+Hands and legs behave differently: hands get more false alarms, legs more misses. Hips and shoulders
+have one test fracture each, so they are practically untested and no rate is given for them.
+
 Test AUC (0.9215) came out slightly **above** validation AUC (0.9102), so selecting the epoch
 on validation did not flatter the result.
 

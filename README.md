@@ -70,6 +70,19 @@ the test set without changing it.
 **The weak number is recall: 31 fractures were missed.** A lower cut-off finds 89 of 106, but
 then falsely alarms on 66 healthy images instead of 26. No setting makes both good.
 
+The same cut-off, per body part:
+
+| body part | fractures found | healthy images flagged |
+|---|---|---|
+| hand | 45 of 56 | 20 of 134 |
+| leg | 20 of 32 | 2 of 285 |
+| several parts in one image | 9 of 16 | 4 of 44 |
+| hip | 1 of 1 | 0 of 26 |
+| shoulder | 0 of 1 | 0 of 13 |
+
+In hands it finds more fractures and raises more false alarms; in legs the opposite. **Hips and
+shoulders are practically untested**, with one fracture each.
+
 ### Does it know when it is unsure?
 
 This is the answer to the problem above. Two thresholds, 0.02 and 0.34, cut out a middle range; anything inside it becomes **needs doctor review**.
