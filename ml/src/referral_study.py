@@ -25,7 +25,7 @@ BOOT_SEED = 7
 
 
 def extract(checkpoint: Path, detector: Path, splits: Path, data_root: Path,
-            imgsz: int, large: int) -> None:
+            imgsz: int, large: int, cache: Path = CACHE) -> None:
     import torch
     from PIL import Image
     from torch.utils.data import DataLoader
@@ -77,21 +77,21 @@ def extract(checkpoint: Path, detector: Path, splits: Path, data_root: Path,
         if (i + 1) % 100 == 0:
             print(f"    {i + 1}/{len(rows)}")
 
-    CACHE.parent.mkdir(parents=True, exist_ok=True)
-    with CACHE.open("w", newline="", encoding="utf-8") as fh:
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    with cache.open("w", newline="", encoding="utf-8") as fh:
         w = csv.writer(fh)
         w.writerow(["image_id", "group_id", "fractured", "logit_base",
                     "logit_mirror", "logit_large", "yolo_max"])
         for row, b, m, l, y in zip(rows, base, mirror, larger, best):
             w.writerow([row["image_id"], row["group_id"], row["fractured"],
                         f"{b:.6f}", f"{m:.6f}", f"{l:.6f}", f"{y:.6f}"])
-    print(f"written: {CACHE.relative_to(ROOT)}")
+    print(f"written: {cache}")
 
 
-def load_features() -> dict:
-    if not CACHE.exists():
-        raise SystemExit(f"no cache at {CACHE}. Run with --features first.")
-    rows = list(csv.DictReader(CACHE.open(newline="", encoding="utf-8")))
+def load_features(cache: Path = CACHE) -> dict:
+    if not cache.exists():
+        raise SystemExit(f"no cache at {cache}. Run with --features first.")
+    rows = list(csv.DictReader(cache.open(newline="", encoding="utf-8")))
     return {
         "image_id": np.array([r["image_id"] for r in rows]),
         "group": np.array([r["group_id"] for r in rows]),
@@ -204,6 +204,7 @@ def main() -> int:
     ap.add_argument("--splits", type=Path, default=ROOT / "data/splits")
     ap.add_argument("--data-root", type=Path, default=ROOT / "data/raw/FracAtlas")
     ap.add_argument("--imgsz", type=int, default=640)
+    ap.add_argument("--cache", type=Path, default=CACHE, help="where --features keeps its scores")
     ap.add_argument("--large", type=int, default=384)
     ap.add_argument("--max-missed", type=float, default=0.05)
     ap.add_argument("--min-precision", type=float, default=0.70)
@@ -212,10 +213,10 @@ def main() -> int:
 
     if args.features:
         extract(args.checkpoint, args.detector, args.splits, args.data_root,
-                args.imgsz, args.large)
+                args.imgsz, args.large, args.cache)
         return 0
 
-    f = load_features()
+    f = load_features(args.cache)
     y, groups = f["y"], f["group"]
     print(f"validation: {len(y)} images, {int(y.sum())} fractured, "
           f"{len(np.unique(groups))} groups")

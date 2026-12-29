@@ -101,6 +101,7 @@ def main() -> int:
         "all": {"images": len(rows), "boxes": boxes, "boxes_right": right,
                 "share_right": round(right / max(1, boxes), 4)},
     }
+    args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(report, indent=2))
     return 0
