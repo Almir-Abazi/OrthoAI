@@ -136,6 +136,20 @@ def main() -> int:
         check(f"model_loaded is {expect_model}", h.get("model_loaded") == expect_model,
               str(h.get("error")))
 
+        print("\n-- database address --")
+        from sqlalchemy.engine import make_url as _make_url
+        from app import config as _config
+        _names = ("DATABASE_URL", "POSTGRES_PASSWORD", "POSTGRES_HOST")
+        _saved = {n: os.environ.pop(n, None) for n in _names}
+        os.environ.update(POSTGRES_PASSWORD="a@b:c/d#e%f", POSTGRES_HOST="db")
+        _url = _make_url(_config.database_url())
+        for _n, _v in _saved.items():
+            os.environ.pop(_n, None)
+            if _v is not None:
+                os.environ[_n] = _v
+        check("a password with @ : / # % keeps the host and password intact",
+              _url.host == "db" and _url.password == "a@b:c/d#e%f", str(_url.host))
+
         print("\n-- upload validation (the rejection paths) --")
         r = client.post("/upload", files={"file": ("x.txt", b"hello", "text/plain")})
         check("a .txt extension is rejected", r.status_code == 400, r.text[:90])

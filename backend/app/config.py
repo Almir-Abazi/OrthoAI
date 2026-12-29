@@ -3,6 +3,8 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
+from sqlalchemy.engine import URL
+
 ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -23,12 +25,14 @@ def database_url() -> str:
     explicit = os.environ.get("DATABASE_URL")
     if explicit:
         return explicit
-    user = _env("POSTGRES_USER", "orthoai")
-    password = _env("POSTGRES_PASSWORD", "orthoai")
-    host = _env("POSTGRES_HOST", "localhost")
-    port = _env("POSTGRES_PORT", "5432")
-    name = _env("POSTGRES_DB", "orthoai")
-    return f"postgresql+psycopg://{user}:{password}@{host}:{port}/{name}"
+    return URL.create(
+        "postgresql+psycopg",
+        username=_env("POSTGRES_USER", "orthoai"),
+        password=_env("POSTGRES_PASSWORD", "orthoai"),
+        host=_env("POSTGRES_HOST", "localhost"),
+        port=int(_env("POSTGRES_PORT", "5432")),
+        database=_env("POSTGRES_DB", "orthoai"),
+    ).render_as_string(hide_password=False)
 
 
 DATABASE_URL = database_url()
