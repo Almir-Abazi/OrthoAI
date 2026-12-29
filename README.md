@@ -162,6 +162,6 @@ Download FracAtlas ([docs/DATASET.md](docs/DATASET.md)), then run the commands i
 - **FracAtlas: CC BY 4.0**, not included here. Download it yourself.
 - **Trained models: AGPL-3.0**, in [Releases](https://github.com/Almir-Abazi/OrthoAI/releases), not in the code.
 - **Nothing sensitive is committed**: no X-ray images, no model files, no database. Only
-  `data/splits/*.csv`, with filenames and labels, is included.
+  the split files in `data/`, with filenames and labels, are included.
 - **DICOM files are never stored**, only the converted image, so patient names in the file
   headers are dropped immediately.

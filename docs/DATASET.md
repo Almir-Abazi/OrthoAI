@@ -1,6 +1,7 @@
 # Datasets
 
-Datasets are **never committed**. `data/` is git-ignored except `data/splits/*.csv`.
+Datasets are **never committed**. `data/` is git-ignored except the split files in
+`data/splits/` and `data/splits_grouped/`.
 
 ## FracAtlas (primary: labels + bounding boxes)
 
