@@ -132,6 +132,9 @@ every image (0.9062), so it is not the number that shows what the band is good f
 Confident misses fall from 28 to 2. The price is that the app asks a doctor about roughly half
 of everything.
 
+**2 of 106 is a very small count.** Its 95% interval runs from 0.2% to 6.6%, and the out-of-fold
+check in section 8 missed 6 of 109 (5.5%). The real rate is more likely about 2 to 6%.
+
 **Disclosure: the test split was read again after the criterion changed.** The first criterion
 had already been applied to test when it was found to be broken; the replacement was chosen on
 validation and test was then run a second time. No test number influenced either criterion or

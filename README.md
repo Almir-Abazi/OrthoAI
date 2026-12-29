@@ -80,10 +80,12 @@ This is the answer to the problem above. Two thresholds, 0.02 and 0.34, cut out 
 | "No fracture" is right | 99.0% | 201 of 203 |
 | "Possible fracture" is right | 74.1% | 80 of 108; the other 28 are false alarms |
 | Accuracy on both together | 0.9035 | 281 of 311, no better than answering everything (0.9062) |
-| Fractures still missed | 2 of 106 | down from 31 |
+| Fractures still missed | 2 of 106 | down from 31, but see below |
 | Calibration error | 0.13 → 0.04 | its stated confidence is now roughly honest |
 
-It misses 2 fractures instead of 31, and in exchange asks a doctor about half of everything. That is a fair description of how good this model is.
+It misses 2 fractures instead of 31, and in exchange asks a doctor about half of everything. Two is a
+very small count, so do not read it as an exact rate: a separate cross-check on the validation set
+missed 6 of 109. The real rate is more likely about 2 to 6%.
 
 ### Where is the fracture? (Grad-CAM and yolo11n)
 
