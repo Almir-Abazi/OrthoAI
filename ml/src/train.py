@@ -52,7 +52,8 @@ def evaluate(model: nn.Module, loader: DataLoader, device: torch.device,
 
 
 def save_checkpoint(path: Path, epoch: int, model: nn.Module, optimizer, scheduler,
-                    best: float, args: argparse.Namespace, ema=None) -> None:
+                    best: float, args: argparse.Namespace, ema=None, scaler=None,
+                    since_best: int = 0) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".tmp")
     torch.save(
@@ -62,6 +63,8 @@ def save_checkpoint(path: Path, epoch: int, model: nn.Module, optimizer, schedul
             "optimizer": optimizer.state_dict(),
             "scheduler": scheduler.state_dict() if scheduler else None,
             "best_val_auc": best,
+            "since_best": since_best,
+            "scaler": scaler.state_dict() if scaler else None,
             "args": portable_args(args),
             **({"ema": ema.state_dict()} if ema else {}),
         },
@@ -149,9 +152,17 @@ def main() -> int:
             scheduler.load_state_dict(ck["scheduler"])
         start_epoch = ck["epoch"] + 1
         best_val_auc = ck.get("best_val_auc", 0.0)
+        since_best = ck.get("since_best", 0)
+        if ck.get("scaler"):
+            scaler.load_state_dict(ck["scaler"])
         if ema and "ema" in ck:
             ema.load_state_dict(ck["ema"])
         print(f"resumed from epoch {ck['epoch']} (best val AUC {best_val_auc:.4f})")
+        if args.seed is not None:
+            torch.manual_seed(args.seed + start_epoch)
+        if args.patience and since_best >= args.patience:
+            print("training had already stopped early, nothing left to do")
+            return 0
 
     mlflow = None
     if not args.no_mlflow:
@@ -232,12 +243,15 @@ def main() -> int:
         if val_metrics["auc"] == val_metrics["auc"] and val_metrics["auc"] > best_val_auc:
             best_val_auc = val_metrics["auc"]
             since_best = 0
+            tmp = best_path.with_suffix(".tmp")
             torch.save({"model": served.state_dict(), "args": portable_args(args),
-                        "epoch": epoch, "val": val_metrics}, best_path)
+                        "epoch": epoch, "val": val_metrics}, tmp)
+            tmp.replace(best_path)
             print(f"  new best val AUC {best_val_auc:.4f} -> {best_path}")
         else:
             since_best += 1
-        save_checkpoint(ckpt_path, epoch, model, optimizer, scheduler, best_val_auc, args, ema)
+        save_checkpoint(ckpt_path, epoch, model, optimizer, scheduler, best_val_auc, args, ema,
+                        scaler, since_best)
         if args.patience and since_best >= args.patience:
             print(f"no better val AUC for {since_best} epochs, stopping")
             break

@@ -3,6 +3,7 @@
 import argparse
 import json
 import logging
+import shutil
 import sys
 import time
 from pathlib import Path
@@ -30,6 +31,15 @@ def build_logger(log_path: Path) -> logging.Logger:
     return log
 
 
+def copy_run(src: Path, dst: Path) -> None:
+    for name in ("weights/last.pt", "weights/best.pt", "results.csv", "args.yaml", "summary.json"):
+        if (src / name).exists():
+            (dst / name).parent.mkdir(parents=True, exist_ok=True)
+            tmp = (dst / name).with_suffix(".tmp")
+            shutil.copyfile(src / name, tmp)
+            tmp.replace(dst / name)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -44,6 +54,9 @@ def main() -> None:
     ap.add_argument("--name", default=None, help="run folder name; default from the settings")
     ap.add_argument("--resume", action="store_true",
                     help="continue the run named by --name from its last checkpoint")
+    ap.add_argument("--backup", type=Path, default=None,
+                    help="also keep the run here (Google Drive), and resume from here")
+    ap.add_argument("--backup-every", type=int, default=5, help="epochs between two backups")
     ap.add_argument("--fraction", type=float, default=1.0,
                     help="train on this fraction of the training images")
     ap.add_argument("--smoke", action="store_true",
@@ -71,7 +84,18 @@ def main() -> None:
         log.info("SMOKE RUN - the weights it produces are not a result")
 
     started = time.perf_counter()
-    model = YOLO(args.model)
+    run = args.project / name
+    last = run / "weights" / "last.pt"
+    if args.resume and args.backup and not last.exists():
+        copy_run(args.backup, run)
+    args.resume = args.resume and last.exists()
+    model = YOLO(str(last) if args.resume else args.model)
+    log.info("resuming %s", last) if args.resume else log.info("starting a new run")
+    if args.backup:
+        def keep(trainer) -> None:
+            if (trainer.epoch + 1) % args.backup_every == 0:
+                copy_run(Path(trainer.save_dir), args.backup)
+        model.add_callback("on_model_save", keep)
     results = model.train(
         data=str(args.data),
         imgsz=args.imgsz,
@@ -118,6 +142,8 @@ def main() -> None:
         pass
 
     (run_dir / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
+    if args.backup:
+        copy_run(run_dir, args.backup)
     log.info("finished in %.1f min (%.1f s/epoch)", elapsed / 60, elapsed / max(args.epochs, 1))
     log.info("metrics: %s", summary.get("metrics", "none reported"))
     log.info("weights: %s", summary["weights"])
