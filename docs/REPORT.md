@@ -42,8 +42,8 @@ frozen, then everything unfreezes at a lower learning rate. Input 320×320 rathe
 224, because the median annotated fracture covers 0.40% of the image.
 
 Trained on CPU (22 cores) in **1 h 21 m**. Validation AUC peaked at **epoch 4** and the model
-overfitted from epoch 5, training loss fell from 0.71 to 0.48 while validation loss rose from
-0.65 to 0.86, so the run was stopped at epoch 7 of 12. **The checkpoint is selected on
+overfitted from epoch 5 (training loss fell from 0.71 to 0.48 while validation loss rose from
+0.65 to 0.86), so the run was stopped at epoch 7 of 12. **The checkpoint is selected on
 validation AUC, never on test.** Runs are logged to MLflow.
 
 ### Test results (608 images, 106 fractured)
@@ -98,7 +98,7 @@ fracture, above `hi` as fracture, and in between the app declines to decide and 
 state plainly.** The first version asked for a target *accuracy* on the cases the band decides,
 default 0.90. It returned `lo = hi = 0.35`: a band of zero width that deferred nothing while
 confidently calling 28 of 106 test fractures healthy. The code was correct and the instruction
-was wrong, 83% of this dataset is healthy, so the model clears 90% accuracy by leaning on the
+was wrong: 83% of this dataset is healthy, so the model clears 90% accuracy by leaning on the
 majority class, and the widest band meeting that bar is no band at all. Accuracy prices a
 missed fracture and a false alarm the same, which is exactly what this application cannot do.
 
@@ -142,7 +142,7 @@ the same way. This is an argument for the safer limit, not against measuring it.
 
 A heatmap that looks convincing proves nothing, so every heatmap is scored against the real
 COCO boxes on the 106 fractured test images, at a heatmap threshold of 0.5, and reported
-against baselines, a peak thrown uniformly at random, and a centred square the average size of
+against baselines: a peak thrown uniformly at random, and a centred square the average size of
 the model's own regions.
 
 | | model | baseline | verdict |
@@ -171,8 +171,8 @@ hand (`gradcam.py --self-test`), so a broken metric cannot be mistaken for a bad
 
 Grad-CAM cannot localise, so `yolo11n` was trained directly on the boxes, reusing `data/splits`
 unchanged: train 554 images / 653 boxes (504 fractured + 50 background), val 120 / 138, test
-106 fractured only. The generated labels were checked against the YOLO labels FracAtlas ships,
-719 files, largest coordinate difference 0.00000, and drawn back onto the images by eye.
+106 fractured only. The generated labels were checked against the YOLO labels FracAtlas ships
+(719 files, largest coordinate difference 0.00000) and drawn back onto the images by eye.
 
 100 epochs at 640 px on CPU, **3 h 28 m**, 125 s an epoch. `best.pt` is **epoch 85**, chosen by
 ultralytics on validation fitness.
@@ -188,12 +188,12 @@ ultralytics on validation fitness.
 mAP averages over the whole precision-recall curve and needs no threshold, so it carries no
 choice made on test. Precision and recall do: 0.364 is the best-F1 point of the *validation*
 curve, read off the test curves unchanged. Choosing the threshold on test instead would read
-F1 0.5638 at conf 0.326, the 0.03 gap is what the discipline costs, and the smaller number is
+F1 0.5638 at conf 0.326. The 0.03 gap is what the discipline costs, and the smaller number is
 the one reported.
 
 **Disclosure: the test split was read twice for this run**, once at 17:22 while the evaluation
 script was being debugged and once at 17:34 for the numbers above. `best.pt` held identical
-weights both times, epoch 85 finished at 17:03 and no later epoch beat it, and the two passes
+weights both times (epoch 85 finished at 17:03 and no later epoch beat it), and the two passes
 returned identical numbers. Nothing was chosen from either: the threshold rule, the weights
 selection and the model were fixed in code beforehand and none was changed afterwards. The
 script now has a `--no-test` flag so a debugging run cannot reach the test split.
@@ -226,11 +226,11 @@ across folds.
 
 Those intervals overlap, which on its own proves nothing: the variants decide largely the same
 images, so their errors move together. The paired bootstrap on identical resampled groups is
-the number the conclusion rests on, **classifier + YOLO changes the referral share by −1.6
+the number the conclusion rests on: **classifier + YOLO changes the referral share by −1.6
 percentage points, 95% CI −4.2 to +1.1.** Every variant's interval includes zero.
 
 **So adding the detector's score does not reduce referrals.** Its maximum box confidence is
-AUC 0.8807 on validation against the classifier's 0.9102, so it is a real signal, it is
+AUC 0.8807 on validation against the classifier's 0.9102, so it is a real signal, but
 largely the *same* signal. And even 0.8807 is optimistic, because the detector's epoch was
 chosen on 120 of these same validation images.
 
@@ -244,7 +244,7 @@ What would reach 70/30 is relaxing the safety rule, with the same model:
 
 Only the lower edge moves; `hi` stays at 0.34. The reason is visible in the distribution: the
 slice from p = 0.02 to 0.07 holds **120 cases and only 3 fractures**, so moving `lo` to 0.07
-decides all 120 as healthy, 19 points of coverage for 3 more missed fractures. Past that the
+decides all 120 as healthy: 19 points of coverage for 3 more missed fractures. Past that the
 density jumps (15 cases and 2 fractures between 0.07 and 0.08), which is why the 10% limit buys
 only 2.5 points more.
 
@@ -255,14 +255,14 @@ has been trained.
 ## 9. External validation: not done
 
 MURA access was requested and has not been granted. GRAZPEDWRI-DX (open, CC BY 4.0) is the
-likely replacement and is **not approved or downloaded yet**. Until this section has real
+likely replacement and has **not been run yet**. Until this section has real
 numbers in it, the generalisation of this model outside FracAtlas is unmeasured, and the
 image-level split in section 2 means the in-dataset numbers cannot stand in for it.
 
 ## 10. Second classifier: not done
 
 A second classifier is prepared for training in Colab, to be combined with the first. Whether
-it reduces the referral share is the open question from section 8; the frontend session
+it reduces the referral share is the open question from section 8; a first check
 measured a 41.0% referral share on validation for two models together, which is in-sample and
 is not a result. Nothing is claimed until it has been run and scored out of fold.
 
@@ -271,13 +271,13 @@ is not a result. Nothing is claimed until it has been run and scored out of fold
 57 errors on test at the tuned threshold: 31 missed fractures and 26 false alarms.
 
 - **False alarms are concentrated in hands**: 20 of 26, against 4 "multiple" and 2 legs. Hands
-  are the most common body part in the dataset and the most structurally busy, many small
+  are the most common body part in the dataset and the most structurally busy: many small
   bones, many joint spaces, many overlapping cortices at the angles radiographs are taken from.
 - **Missed fractures are spread across body parts**: 12 legs, 11 hands, 7 multiple, 1 shoulder.
   Only 2 of the 31 involve metal hardware, so this is not the model being confused by implants;
   it is simply failing on subtle fractures.
 - The review band catches most of this. Of the 31 misses at the tuned threshold, only **2**
-  survive as confident misses once the band is applied, the rest fall inside it and go to a
+  survive as confident misses once the band is applied. The rest fall inside it and go to a
   doctor, which is the system working.
 
 **What is weak, in one sentence:** recall. The tuned threshold misses 29% of fractures because
@@ -351,7 +351,7 @@ exactly, hardlinking rather than copying the images so the 98 MB folder costs no
 
 **Background images are 10% of the fractured count, and that is a decision.** A detector learns
 "not everything is a fracture" only from images with no box in them, but FracAtlas is 83%
-healthy, so taking all of them would make the dataset five parts background to one part signal,
+healthy, so taking all of them would make the dataset five parts background to one part signal:
 five times the CPU epoch for no extra box to learn from, and a pull towards predicting
 nothing, which scores well on background and badly on mAP. 10% is Ultralytics' own guidance.
 Train and val get background; **test does not**, so test mAP answers one question cleanly (when
@@ -361,7 +361,7 @@ measured on all 502 healthy test images than on the 10 a proportional share woul
 **Why 640 pixels.** Over all 924 boxes the median covers 0.40% of the image area and 84% cover
 under 1%; the 10th percentile is 0.15%. A median box is about 6% of the image width, so at
 640 px it is roughly 40 px across and the smallest are nearer 20. Image size is the single
-parameter that matters most here, which is why the cheap way to save an hour, training smaller,
+parameter that matters most here, which is why the cheap way to save an hour (training smaller)
 attacks exactly the thing that makes the problem hard.
 
 **Measured cost on this laptop's CPU**, timed rather than estimated by separating a 1-epoch run
@@ -384,8 +384,8 @@ is exactly that case.
 
 **Decided 26 December: ship ultralytics in the API image and license the whole project
 AGPL-3.0.** The source is public anyway, so section 13 costs nothing in practice, and the
-alternative, boxes that appear on the developer's machine and nowhere in the demo everyone
-actually sees, was not worth the licence gymnastics.
+alternative (boxes that appear on the developer's machine and nowhere in the demo everyone
+actually sees) was not worth the licence gymnastics.
 
 The cost is worth stating rather than glossing: nobody can reuse this in something closed, and
 some employers' policies steer clear of AGPL code, which matters for a repository whose purpose
@@ -405,5 +405,5 @@ committed safely:
 - a `/health` response as JSON;
 - the **preliminary report** layout with the image panel cropped away.
 
-Anything showing a radiograph, the result view, the Grad-CAM overlay, a drawn box, the intro
-page, stays out of git and is captured for the demo video only.
+Anything showing a radiograph (the result view, the Grad-CAM overlay, a drawn box, the intro
+page) stays out of git and is captured for the demo video only.

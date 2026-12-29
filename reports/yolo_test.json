@@ -1,0 +1,30 @@
+{
+  "weights": "ml/models/yolo/yolo11n-640/weights/best.pt",
+  "imgsz": 640,
+  "conf_chosen_on": "val, by best F1",
+  "conf": 0.364,
+  "val": {
+    "map50": 0.5866,
+    "map50_95": 0.2516,
+    "at_conf": {
+      "conf": 0.364,
+      "precision": 0.8111,
+      "recall": 0.529,
+      "f1": 0.6403
+    }
+  },
+  "test": {
+    "map50": 0.4922,
+    "map50_95": 0.1966,
+    "at_conf": {
+      "conf": 0.364,
+      "precision": 0.6541,
+      "recall": 0.4511,
+      "f1": 0.534
+    },
+    "best_f1_on_test_not_used": {
+      "conf": 0.326,
+      "f1": 0.5638
+    }
+  }
+}

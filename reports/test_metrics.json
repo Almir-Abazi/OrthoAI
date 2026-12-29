@@ -1,0 +1,621 @@
+{
+  "checkpoint": "ml\\models\\best.pt",
+  "threshold_from_val": 0.705,
+  "val": {
+    "threshold": 0.5,
+    "accuracy": 0.8476499189627229,
+    "precision": 0.5460122699386503,
+    "recall": 0.8165137614678899,
+    "specificity": 0.8543307086614174,
+    "f1": 0.6544117647058822,
+    "auc": 0.9102434443400997,
+    "balanced_accuracy": 0.8354222350646536,
+    "tp": 89,
+    "tn": 434,
+    "fp": 74,
+    "fn": 20,
+    "loss": 0.34578251162456347
+  },
+  "test_at_0.5": {
+    "threshold": 0.5,
+    "accuracy": 0.8634868421052632,
+    "precision": 0.5741935483870968,
+    "recall": 0.839622641509434,
+    "specificity": 0.8685258964143426,
+    "f1": 0.681992337164751,
+    "auc": 0.9215402540780275,
+    "balanced_accuracy": 0.8540742689618883,
+    "tp": 89,
+    "tn": 436,
+    "fp": 66,
+    "fn": 17,
+    "loss": 0.3267222289976321
+  },
+  "test_at_tuned_threshold": {
+    "threshold": 0.705,
+    "accuracy": 0.90625,
+    "precision": 0.7425742574257426,
+    "recall": 0.7075471698113207,
+    "specificity": 0.9482071713147411,
+    "f1": 0.7246376811594202,
+    "auc": 0.9215402540780275,
+    "balanced_accuracy": 0.8278771705630309,
+    "tp": 75,
+    "tn": 476,
+    "fp": 26,
+    "fn": 31
+  },
+  "n_errors": 57,
+  "errors": [
+    {
+      "image_id": "IMG0000158.jpg",
+      "body_part": "hand",
+      "view": "lateral",
+      "hardware": "0",
+      "n_boxes": "0",
+      "true": 0,
+      "score": 0.8791,
+      "kind": "false_positive"
+    },
+    {
+      "image_id": "IMG0000162.jpg",
+      "body_part": "hand",
+      "view": "lateral",
+      "hardware": "0",
+      "n_boxes": "0",
+      "true": 0,
+      "score": 0.7344,
+      "kind": "false_positive"
+    },
+    {
+      "image_id": "IMG0000289.jpg",
+      "body_part": "hand",
+      "view": "multiple",
+      "hardware": "0",
+      "n_boxes": "0",
+      "true": 0,
+      "score": 0.7507,
+      "kind": "false_positive"
+    },
+    {
+      "image_id": "IMG0000290.jpg",
+      "body_part": "leg",
+      "view": "lateral",
+      "hardware": "0",
+      "n_boxes": "0",
+      "true": 0,
+      "score": 0.7579,
+      "kind": "false_positive"
+    },
+    {
+      "image_id": "IMG0000511.jpg",
+      "body_part": "hand",
+      "view": "frontal",
+      "hardware": "0",
+      "n_boxes": "0",
+      "true": 0,
+      "score": 0.8778,
+      "kind": "false_positive"
+    },
+    {
+      "image_id": "IMG0000759.jpg",
+      "body_part": "hand",
+      "view": "frontal",
+      "hardware": "0",
+      "n_boxes": "0",
+      "true": 0,
+      "score": 0.8649,
+      "kind": "false_positive"
+    },
+    {
+      "image_id": "IMG0000771.jpg",
+      "body_part": "hand",
+      "view": "multiple",
+      "hardware": "0",
+      "n_boxes": "0",
+      "true": 0,
+      "score": 0.8147,
+      "kind": "false_positive"
+    },
+    {
+      "image_id": "IMG0000822.jpg",
+      "body_part": "multiple",
+      "view": "frontal",
+      "hardware": "1",
+      "n_boxes": "1",
+      "true": 1,
+      "score": 0.4912,
+      "kind": "false_negative"
+    },
+    {
+      "image_id": "IMG0001171.jpg",
+      "body_part": "hand",
+      "view": "lateral",
+      "hardware": "0",
+      "n_boxes": "0",
+      "true": 0,
+      "score": 0.7775,
+      "kind": "false_positive"
+    },
+    {
+      "image_id": "IMG0001200.jpg",
+      "body_part": "hand",
+      "view": "frontal",
+      "hardware": "0",
+      "n_boxes": "1",
+      "true": 1,
+      "score": 0.2817,
+      "kind": "false_negative"
+    },
+    {
+      "image_id": "IMG0001577.jpg",
+      "body_part": "multiple",
+      "view": "frontal",
+      "hardware": "0",
+      "n_boxes": "1",
+      "true": 1,
+      "score": 0.6383,
+      "kind": "false_negative"
+    },
+    {
+      "image_id": "IMG0001578.jpg",
+      "body_part": "multiple",
+      "view": "multiple",
+      "hardware": "0",
+      "n_boxes": "1",
+      "true": 1,
+      "score": 0.6424,
+      "kind": "false_negative"
+    },
+    {
+      "image_id": "IMG0001722.jpg",
+      "body_part": "hand",
+      "view": "multiple",
+      "hardware": "0",
+      "n_boxes": "0",
+      "true": 0,
+      "score": 0.7298,
+      "kind": "false_positive"
+    },
+    {
+      "image_id": "IMG0001768.jpg",
+      "body_part": "hand",
+      "view": "frontal",
+      "hardware": "0",
+      "n_boxes": "0",
+      "true": 0,
+      "score": 0.7429,
+      "kind": "false_positive"
+    },
+    {
+      "image_id": "IMG0002014.jpg",
+      "body_part": "hand",
+      "view": "lateral",
+      "hardware": "0",
+      "n_boxes": "0",
+      "true": 0,
+      "score": 0.899,
+      "kind": "false_positive"
+    },
+    {
+      "image_id": "IMG0002127.jpg",
+      "body_part": "hand",
+      "view": "lateral",
+      "hardware": "0",
+      "n_boxes": "1",
+      "true": 1,
+      "score": 0.6476,
+      "kind": "false_negative"
+    },
+    {
+      "image_id": "IMG0002321.jpg",
+      "body_part": "leg",
+      "view": "lateral",
+      "hardware": "0",
+      "n_boxes": "2",
+      "true": 1,
+      "score": 0.6849,
+      "kind": "false_negative"
+    },
+    {
+      "image_id": "IMG0002342.jpg",
+      "body_part": "leg",
+      "view": "frontal",
+      "hardware": "1",
+      "n_boxes": "1",
+      "true": 1,
+      "score": 0.6217,
+      "kind": "false_negative"
+    },
+    {
+      "image_id": "IMG0002415.jpg",
+      "body_part": "hand",
+      "view": "frontal",
+      "hardware": "0",
+      "n_boxes": "1",
+      "true": 1,
+      "score": 0.5937,
+      "kind": "false_negative"
+    },
+    {
+      "image_id": "IMG0002433.jpg",
+      "body_part": "leg",
+      "view": "frontal",
+      "hardware": "0",
+      "n_boxes": "1",
+      "true": 1,
+      "score": 0.4247,
+      "kind": "false_negative"
+    },
+    {
+      "image_id": "IMG0002434.jpg",
+      "body_part": "leg",
+      "view": "lateral",
+      "hardware": "0",
+      "n_boxes": "1",
+      "true": 1,
+      "score": 0.1178,
+      "kind": "false_negative"
+    },
+    {
+      "image_id": "IMG0002435.jpg",
+      "body_part": "leg",
+      "view": "frontal",
+      "hardware": "0",
+      "n_boxes": "1",
+      "true": 1,
+      "score": 0.4227,
+      "kind": "false_negative"
+    },
+    {
+      "image_id": "IMG0002493.jpg",
+      "body_part": "hand",
+      "view": "frontal",
+      "hardware": "0",
+      "n_boxes": "1",
+      "true": 1,
+      "score": 0.5108,
+      "kind": "false_negative"
+    },
+    {
+      "image_id": "IMG0002502.jpg",
+      "body_part": "hand",
+      "view": "lateral",
+      "hardware": "0",
+      "n_boxes": "1",
+      "true": 1,
+      "score": 0.3788,
+      "kind": "false_negative"
+    },
+    {
+      "image_id": "IMG0002539.jpg",
+      "body_part": "leg",
+      "view": "lateral",
+      "hardware": "0",
+      "n_boxes": "1",
+      "true": 1,
+      "score": 0.1166,
+      "kind": "false_negative"
+    },
+    {
+      "image_id": "IMG0002552.jpg",
+      "body_part": "hand",
+      "view": "lateral",
+      "hardware": "0",
+      "n_boxes": "1",
+      "true": 1,
+      "score": 0.5777,
+      "kind": "false_negative"
+    },
+    {
+      "image_id": "IMG0002592.jpg",
+      "body_part": "leg",
+      "view": "multiple",
+      "hardware": "0",
+      "n_boxes": "2",
+      "true": 1,
+      "score": 0.1001,
+      "kind": "false_negative"
+    },
+    {
+      "image_id": "IMG0002617.jpg",
+      "body_part": "leg",
+      "view": "frontal",
+      "hardware": "0",
+      "n_boxes": "1",
+      "true": 1,
+      "score": 0.0064,
+      "kind": "false_negative"
+    },
+    {
+      "image_id": "IMG0002620.jpg",
+      "body_part": "shoulder",
+      "view": "frontal",
+      "hardware": "0",
+      "n_boxes": "1",
+      "true": 1,
+      "score": 0.4285,
+      "kind": "false_negative"
+    },
+    {
+      "image_id": "IMG0002650.jpg",
+      "body_part": "leg",
+      "view": "frontal",
+      "hardware": "0",
+      "n_boxes": "1",
+      "true": 1,
+      "score": 0.2559,
+      "kind": "false_negative"
+    },
+    {
+      "image_id": "IMG0002848.jpg",
+      "body_part": "hand",
+      "view": "frontal",
+      "hardware": "0",
+      "n_boxes": "1",
+      "true": 1,
+      "score": 0.6851,
+      "kind": "false_negative"
+    },
+    {
+      "image_id": "IMG0002884.jpg",
+      "body_part": "hand",
+      "view": "lateral",
+      "hardware": "0",
+      "n_boxes": "0",
+      "true": 0,
+      "score": 0.8016,
+      "kind": "false_positive"
+    },
+    {
+      "image_id": "IMG0002987.jpg",
+      "body_part": "multiple",
+      "view": "frontal",
+      "hardware": "0",
+      "n_boxes": "1",
+      "true": 1,
+      "score": 0.6959,
+      "kind": "false_negative"
+    },
+    {
+      "image_id": "IMG0003001.jpg",
+      "body_part": "multiple",
+      "view": "multiple",
+      "hardware": "0",
+      "n_boxes": "1",
+      "true": 1,
+      "score": 0.6401,
+      "kind": "false_negative"
+    },
+    {
+      "image_id": "IMG0003012.jpg",
+      "body_part": "hand",
+      "view": "lateral",
+      "hardware": "0",
+      "n_boxes": "0",
+      "true": 0,
+      "score": 0.9468,
+      "kind": "false_positive"
+    },
+    {
+      "image_id": "IMG0003049.jpg",
+      "body_part": "leg",
+      "view": "frontal",
+      "hardware": "0",
+      "n_boxes": "0",
+      "true": 0,
+      "score": 0.8637,
+      "kind": "false_positive"
+    },
+    {
+      "image_id": "IMG0003133.jpg",
+      "body_part": "hand",
+      "view": "frontal",
+      "hardware": "0",
+      "n_boxes": "0",
+      "true": 0,
+      "score": 0.9291,
+      "kind": "false_positive"
+    },
+    {
+      "image_id": "IMG0003296.jpg",
+      "body_part": "multiple",
+      "view": "multiple",
+      "hardware": "0",
+      "n_boxes": "0",
+      "true": 0,
+      "score": 0.8408,
+      "kind": "false_positive"
+    },
+    {
+      "image_id": "IMG0003298.jpg",
+      "body_part": "multiple",
+      "view": "lateral",
+      "hardware": "0",
+      "n_boxes": "1",
+      "true": 1,
+      "score": 0.6325,
+      "kind": "false_negative"
+    },
+    {
+      "image_id": "IMG0003310.jpg",
+      "body_part": "hand",
+      "view": "frontal",
+      "hardware": "0",
+      "n_boxes": "1",
+      "true": 1,
+      "score": 0.193,
+      "kind": "false_negative"
+    },
+    {
+      "image_id": "IMG0003372.jpg",
+      "body_part": "hand",
+      "view": "lateral",
+      "hardware": "0",
+      "n_boxes": "0",
+      "true": 0,
+      "score": 0.8932,
+      "kind": "false_positive"
+    },
+    {
+      "image_id": "IMG0003397.jpg",
+      "body_part": "hand",
+      "view": "frontal",
+      "hardware": "0",
+      "n_boxes": "1",
+      "true": 1,
+      "score": 0.6702,
+      "kind": "false_negative"
+    },
+    {
+      "image_id": "IMG0003401.jpg",
+      "body_part": "hand",
+      "view": "lateral",
+      "hardware": "0",
+      "n_boxes": "0",
+      "true": 0,
+      "score": 0.7708,
+      "kind": "false_positive"
+    },
+    {
+      "image_id": "IMG0003463.jpg",
+      "body_part": "hand",
+      "view": "lateral",
+      "hardware": "0",
+      "n_boxes": "0",
+      "true": 0,
+      "score": 0.741,
+      "kind": "false_positive"
+    },
+    {
+      "image_id": "IMG0003545.jpg",
+      "body_part": "leg",
+      "view": "frontal",
+      "hardware": "0",
+      "n_boxes": "1",
+      "true": 1,
+      "score": 0.0432,
+      "kind": "false_negative"
+    },
+    {
+      "image_id": "IMG0003586.jpg",
+      "body_part": "hand",
+      "view": "frontal",
+      "hardware": "0",
+      "n_boxes": "2",
+      "true": 1,
+      "score": 0.2747,
+      "kind": "false_negative"
+    },
+    {
+      "image_id": "IMG0003626.jpg",
+      "body_part": "leg",
+      "view": "oblique",
+      "hardware": "0",
+      "n_boxes": "1",
+      "true": 1,
+      "score": 0.1457,
+      "kind": "false_negative"
+    },
+    {
+      "image_id": "IMG0003645.jpg",
+      "body_part": "hand",
+      "view": "frontal",
+      "hardware": "0",
+      "n_boxes": "0",
+      "true": 0,
+      "score": 0.7377,
+      "kind": "false_positive"
+    },
+    {
+      "image_id": "IMG0003797.jpg",
+      "body_part": "leg",
+      "view": "frontal",
+      "hardware": "0",
+      "n_boxes": "1",
+      "true": 1,
+      "score": 0.2318,
+      "kind": "false_negative"
+    },
+    {
+      "image_id": "IMG0003868.jpg",
+      "body_part": "multiple",
+      "view": "frontal",
+      "hardware": "0",
+      "n_boxes": "0",
+      "true": 0,
+      "score": 0.7547,
+      "kind": "false_positive"
+    },
+    {
+      "image_id": "IMG0003988.jpg",
+      "body_part": "multiple",
+      "view": "frontal",
+      "hardware": "0",
+      "n_boxes": "0",
+      "true": 0,
+      "score": 0.7585,
+      "kind": "false_positive"
+    },
+    {
+      "image_id": "IMG0004178.jpg",
+      "body_part": "multiple",
+      "view": "frontal",
+      "hardware": "0",
+      "n_boxes": "0",
+      "true": 0,
+      "score": 0.8452,
+      "kind": "false_positive"
+    },
+    {
+      "image_id": "IMG0004206.jpg",
+      "body_part": "hand",
+      "view": "frontal",
+      "hardware": "0",
+      "n_boxes": "1",
+      "true": 1,
+      "score": 0.6786,
+      "kind": "false_negative"
+    },
+    {
+      "image_id": "IMG0004243.jpg",
+      "body_part": "hand",
+      "view": "lateral",
+      "hardware": "0",
+      "n_boxes": "0",
+      "true": 0,
+      "score": 0.9078,
+      "kind": "false_positive"
+    },
+    {
+      "image_id": "IMG0004274.jpg",
+      "body_part": "hand",
+      "view": "lateral",
+      "hardware": "0",
+      "n_boxes": "0",
+      "true": 0,
+      "score": 0.9468,
+      "kind": "false_positive"
+    },
+    {
+      "image_id": "IMG0004291.jpg",
+      "body_part": "hand",
+      "view": "lateral",
+      "hardware": "0",
+      "n_boxes": "0",
+      "true": 0,
+      "score": 0.823,
+      "kind": "false_positive"
+    },
+    {
+      "image_id": "IMG0004337.jpg",
+      "body_part": "multiple",
+      "view": "frontal",
+      "hardware": "0",
+      "n_boxes": "1",
+      "true": 1,
+      "score": 0.2803,
+      "kind": "false_negative"
+    }
+  ]
+}

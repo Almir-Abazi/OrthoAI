@@ -28,7 +28,7 @@ there too. A missing checkpoint does not stop the app: `/analyze` returns 503 an
 reports `degraded`, while history and feedback keep working.
 
 **Three tables**, because they change for different reasons. `uploads` is the file. `analyses`
-is what one model said about one upload, it stores the raw logit as well as the calibrated
+is what one model said about one upload. It stores the raw logit as well as the calibrated
 probability, plus the review band it was judged against, so an old row stays interpretable
 after the thresholds change. `feedback` is what a doctor said about an analysis: appended,
 never overwriting the model's verdict, since comparing the two later is the point of the loop.
@@ -49,7 +49,7 @@ read it as local time; a shared `UtcDatetime` annotation marks it as the UTC it 
 
 Accepted formats are **JPG, PNG and single-frame greyscale DICOM**. The extension must be
 allowed; the type is then decided by *decoding the bytes*, not by trusting the extension or the
-`Content-Type` header, an executable renamed `.jpg` passes the first check and fails this one,
+`Content-Type` header. An executable renamed `.jpg` passes the first check and fails this one,
 and a DICOM named `.png` is still read as a DICOM.
 
 Size is checked twice: the declared `Content-Length` is refused before the body is touched, and
@@ -57,7 +57,7 @@ the read itself still stops at the limit, because a chunked upload declares no l
 declared one can lie. Neither check undoes the fact that the ASGI server has already received
 the bytes; what they guarantee is that the process never *holds* more than the limit.
 
-The client's filename is kept for display only, on disk every file is a UUID, so
+The client's filename is kept for display only. On disk every file is a UUID, so
 `../../etc/passwd` has nowhere to go, and identical bytes uploaded twice come back with
 `duplicate_of` pointing at the earlier upload.
 
@@ -65,7 +65,7 @@ The client's filename is kept for display only, on disk every file is a UUID, so
 
 A DICOM is recognised by its `DICM` header rather than its extension. The pixels are read with
 `pydicom`, the rescale slope/intercept and the recorded VOI window are applied, `MONOCHROME1`
-is inverted, without that the bone arrives as a negative, and the result goes through the
+is inverted (without that the bone arrives as a negative), and the result goes through the
 same `to_rgb8` windowing as every other upload, so the model sees the same kind of picture. The
 same X-ray scores 0.9936 as a PNG and 0.9929 as a 16-bit DICOM built from it; as `MONOCHROME1`
 it scores 0.9929 too.
@@ -77,7 +77,7 @@ converted PNG is what lands on disk, the client's filename is replaced by a neut
 pydicom's own error text is withheld too, because it can quote the element it choked on. The
 test uploads a DICOM carrying a fake patient name and then looks for that string in the upload
 response, the analyze response, the history response, every row of every table, the stored file
-and everything logged during the request, it must be in none of them, and it is in the uploaded
+and everything logged during the request. It must be in none of them, and it is in the uploaded
 bytes, so the check means something.
 
 Refused with a readable 400: multi-frame, colour, missing pixel data, a compressed transfer
@@ -88,8 +88,8 @@ allocated.
 ## 16-bit images are rescaled, not clipped
 
 Pillow's `convert("RGB")` maps modes `I;16`, `I` and `F` to 8 bits by cutting everything above
-255, so a 16-bit radiograph used to reach the model as a near-white rectangle, 98.6% of pixels
-white, mean 39 to 252, and got a confident answer about nothing, with no error anywhere. DICOM
+255, so a 16-bit radiograph used to reach the model as a near-white rectangle (98.6% of pixels
+white, mean 39 to 252) and got a confident answer about nothing, with no error anywhere. DICOM
 and PACS exports are routinely 16-bit. Every conversion in the project now goes through
 `ml/src/image_io.to_rgb8`, which windows high-bit-depth data on its own 0.5-99.5 percentiles.
 The same X-ray as 8-bit and as 16-bit PNG scores 0.9936 and 0.9931. Images that are already
@@ -99,9 +99,9 @@ results are unaffected.
 ## What the app does with input that is not an X-ray
 
 It answers anyway. Nothing in the model knows what a bone looks like, so a photograph gets a
-probability like anything else. There is one weak guard: radiographs are grayscale, across 60
+probability like anything else. There is one weak guard: radiographs are grayscale. Across 60
 random FracAtlas test images mean saturation was exactly 0.0000, while colour images score
-0.25-0.74, so an upload above 0.05 comes back with `looks_like_xray: false` and an
+0.25-0.74. So an upload above 0.05 comes back with `looks_like_xray: false` and an
 `input_warning`, and the page says so above a greyed-out answer. The flag is stored with the
 upload, so the history marks the case too. The check catches a colour photograph and **nothing
 else**: a grayscale picture of a face, a document or a cat passes silently and gets a number.
@@ -111,7 +111,7 @@ renamed `.jpg`, an empty file, a JPEG cut to a third of its bytes, a 1×1 image,
 RGBA, CMYK, progressive JPEG and an 11 MB upload. The first three and the oversized one are
 rejected with a readable 400; the rest are accepted and analysed. A 200-byte PNG header
 claiming 60000×60000 is refused before anything is decoded. A truncated JPEG is accepted
-deliberately, 59 FracAtlas files are truncated, so `LOAD_TRUNCATED_IMAGES` is on and the
+deliberately: 59 FracAtlas files are truncated, so `LOAD_TRUNCATED_IMAGES` is on and the
 missing rows are filled with grey; that flag is set in `ml/src/image_io.py`, where every
 conversion in the project passes, so the API and the evaluation pipeline agree.
 
@@ -138,7 +138,7 @@ exists:
 | `detector_checkpoint` | `detections` | means |
 |---|---|---|
 | null | `[]` | no detector is loaded; say detection is unavailable |
-| set | `[]` | the model looked and marked nothing, **this does not rule out a fracture** |
+| set | `[]` | the model looked and marked nothing; **this does not rule out a fracture** |
 | set | boxes | what it found |
 
 A detector that raises is caught, logged and reported as the first row, never the second: a
@@ -148,7 +148,7 @@ crash must not be readable as a clean negative.
 `best.pt` from the first epoch, so the file exists for hours while the model is still useless;
 an API started during training would have served those boxes as results. `train_yolo.py` writes
 `summary.json` when the run returns, and that is the signal. A checkpoint not laid out as
-`<run>/weights/*.pt`, weights carried back from Colab, say, is taken as deliberate and
+`<run>/weights/*.pt` (for example, weights carried back from Colab) is taken as deliberate and
 loaded. `DETECTOR_ALLOW_UNFINISHED=1` overrides the gate.
 
 The gate was exercised for real rather than only unit-tested: through the whole 3 h 28 m run

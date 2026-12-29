@@ -35,8 +35,9 @@ backend/static/uploads/
 ml/models/*
 !ml/models/.gitkeep
 
-# --- Generated figures (regenerate with ml/src/eda.py) ---
-reports/
+# --- Generated figures (regenerate with ml/src/eda.py); result numbers are kept ---
+reports/*
+!reports/*.json
 
 # --- Run logs ---
 outputs/

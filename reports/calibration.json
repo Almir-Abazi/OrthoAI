@@ -1,0 +1,133 @@
+{
+  "checkpoint": "ml\\models\\best.pt",
+  "method_chosen_on_val": "platt",
+  "temperature": 0.995,
+  "temperature_saturated": false,
+  "platt": {
+    "a": 0.9854,
+    "b": -1.3558
+  },
+  "val_nll_by_method": {
+    "temperature": 0.3458,
+    "platt": 0.2617
+  },
+  "test_by_method": {
+    "temperature": {
+      "ece": 0.1323,
+      "nll": 0.3266,
+      "brier": 0.1016
+    },
+    "platt": {
+      "ece": 0.0404,
+      "nll": 0.2412,
+      "brier": 0.0694
+    }
+  },
+  "band_criterion": "max_missed_fraction + min_precision, chosen on val",
+  "max_missed_fraction": 0.05,
+  "min_precision": 0.7,
+  "min_coverage": 0.05,
+  "band_feasible_on_val": true,
+  "test_before_calibration": {
+    "ece": 0.1325,
+    "nll": 0.3267,
+    "brier": 0.1016
+  },
+  "test_after_calibration": {
+    "ece": 0.0404,
+    "nll": 0.2412,
+    "brier": 0.0694
+  },
+  "reliability_test_after": [
+    {
+      "bin": "0.0-0.1",
+      "n": 369,
+      "mean_predicted": 0.0268,
+      "observed_rate": 0.0325
+    },
+    {
+      "bin": "0.1-0.2",
+      "n": 83,
+      "mean_predicted": 0.1446,
+      "observed_rate": 0.0602
+    },
+    {
+      "bin": "0.2-0.3",
+      "n": 37,
+      "mean_predicted": 0.2441,
+      "observed_rate": 0.1081
+    },
+    {
+      "bin": "0.3-0.4",
+      "n": 19,
+      "mean_predicted": 0.3346,
+      "observed_rate": 0.5789
+    },
+    {
+      "bin": "0.4-0.5",
+      "n": 21,
+      "mean_predicted": 0.4359,
+      "observed_rate": 0.4762
+    },
+    {
+      "bin": "0.5-0.6",
+      "n": 15,
+      "mean_predicted": 0.5358,
+      "observed_rate": 0.6667
+    },
+    {
+      "bin": "0.6-0.7",
+      "n": 15,
+      "mean_predicted": 0.6497,
+      "observed_rate": 0.6
+    },
+    {
+      "bin": "0.7-0.8",
+      "n": 12,
+      "mean_predicted": 0.7526,
+      "observed_rate": 0.8333
+    },
+    {
+      "bin": "0.8-0.9",
+      "n": 16,
+      "mean_predicted": 0.846,
+      "observed_rate": 0.875
+    },
+    {
+      "bin": "0.9-1.0",
+      "n": 21,
+      "mean_predicted": 0.9611,
+      "observed_rate": 1.0
+    }
+  ],
+  "band_on_val": {
+    "lo": 0.02,
+    "hi": 0.34,
+    "coverage": 0.5348,
+    "accuracy_on_decided": 0.8818,
+    "n_decided": 330,
+    "n_review": 287,
+    "false_negatives_decided": 5,
+    "false_positives_decided": 34,
+    "true_positives_decided": 81,
+    "fractures_sent_to_review": 23,
+    "n_positives": 109,
+    "missed_fraction": 0.0459,
+    "precision_decided": 0.7043
+  },
+  "band_on_test": {
+    "lo": 0.02,
+    "hi": 0.34,
+    "coverage": 0.5115,
+    "accuracy_on_decided": 0.9035,
+    "n_decided": 311,
+    "n_review": 297,
+    "false_negatives_decided": 2,
+    "false_positives_decided": 28,
+    "true_positives_decided": 80,
+    "fractures_sent_to_review": 24,
+    "n_positives": 106,
+    "missed_fraction": 0.0189,
+    "precision_decided": 0.7407
+  }
+}

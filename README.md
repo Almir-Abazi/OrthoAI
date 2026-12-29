@@ -1,7 +1,7 @@
 # OrthoAI: fracture analysis of bone X-rays
 
-You upload an X-ray. The app says whether it sees a fracture, how sure it is and where, and
-when it is not sure enough, it says so and asks for a doctor instead of guessing.
+You upload an X-ray. The app says whether it sees a fracture, how sure it is and where.
+When it is not sure enough, it says so and asks for a doctor instead of guessing.
 
 > **Disclaimer.** This is a student research prototype. Its output is **not a medical
 > diagnosis** and must be checked by a qualified health professional.
@@ -29,7 +29,7 @@ docker compose up -d        # page on http://localhost:8080
 ```
 
 Needs Docker; no internet connection required. The trained model files are not in this
-repository (too large), put them in `ml/models/`, or run without them and the app starts and
+repository (too large). Put them in `ml/models/`, or run without them and the app starts and
 reports the model as missing instead of crashing.
 
 More: [docs/DEMO.md](docs/DEMO.md) (demo steps, no-Docker version, which images to show) ·
@@ -39,7 +39,7 @@ was all measured, and what is wrong with it).
 ## Results
 
 Data: **FracAtlas**, 4,083 X-rays, 719 with a fracture. Everything below is from the **test**
-set, 608 images, 106 with a fracture, which the models never saw. Raw numbers: `reports/*.json`.
+set (608 images, 106 with a fracture), which the models never saw. Raw numbers: `reports/*.json`.
 
 ### Does it find fractures? (DenseNet121)
 
@@ -86,7 +86,7 @@ images with 133 marked fractures:
 | mAP50-95 | 0.1966 | the same, but demanding much tighter overlap |
 
 It finds fewer than half of them, and is still the only part that locates anything. Its box
-never changes the verdict, that comes from the first model alone.
+never changes the verdict, which comes from the first model alone.
 
 ## Limitations
 
@@ -107,14 +107,14 @@ Bone segmentation · multi-view analysis · PACS/RIS integration · healing-prog
 ## Reproduce
 
 Download FracAtlas ([docs/DATASET.md](docs/DATASET.md)), then run the commands in
-[docs/REPORT.md](docs/REPORT.md), Appendix A. Both models were trained on a CPU, 1 h 21 m and
+[docs/REPORT.md](docs/REPORT.md), Appendix A. Both models were trained on a CPU, in 1 h 21 m and
 3 h 28 m. A GPU is faster but not needed; `ml/notebooks/colab_train.ipynb` runs it on Colab.
 
 ## Data and licences
 
 - **Code: AGPL-3.0** (`LICENSE`), because it uses `ultralytics`, which is AGPL-3.0.
-- **FracAtlas: CC BY 4.0**, not included here, download it yourself.
-- **Nothing sensitive is committed**: no X-ray images, no model files, no database, only
-  `data/splits/*.csv`, which lists filenames and labels.
+- **FracAtlas: CC BY 4.0**, not included here. Download it yourself.
+- **Nothing sensitive is committed**: no X-ray images, no model files, no database. Only
+  `data/splits/*.csv`, with filenames and labels, is included.
 - **DICOM files are never stored**, only the converted image, so patient names in the file
   headers are dropped immediately.

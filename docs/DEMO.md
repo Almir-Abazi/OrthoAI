@@ -40,7 +40,7 @@ that history lives in `data/demo.db` instead of PostgreSQL, and the detector onl
 The image was run on a Docker network marked `internal`, where DNS fails and
 `download.pytorch.org` is unreachable; the model still loaded and returned the same probability
 to four decimal places. Nothing is downloaded at startup: the backbone is built with
-`weights=None` and the trained weights are mounted from disk. The page carries its own fonts,
+`weights=None` and the trained weights are mounted from disk. The page carries its own fonts:
 across a full run of the six images below, the browser made no request to any address other
 than `localhost:8080`.
 
@@ -53,11 +53,11 @@ and `<1%`.
 
 | file | p | the app says | truth | worth saying |
 |---|---|---|---|---|
-| `IMG0001867.jpg` | 0.9936 | fracture | fractured | leg, with metal hardware, the clearest case |
+| `IMG0001867.jpg` | 0.9936 | fracture | fractured | leg, with metal hardware; the clearest case |
 | `IMG0001959.jpg` | 0.0001 | no fracture | healthy | the other extreme, no hesitation |
 | `IMG0002620.jpg` | 0.1625 | **needs doctor review** | fractured | a shoulder it is unsure about, and it is right to be |
 | `IMG0002136.jpg` | 0.1787 | **needs doctor review** | healthy | same uncertainty, opposite truth: the band is not a hidden verdict |
-| `IMG0003012.jpg` | 0.8147 | fracture | **healthy** | **a confident false alarm**, show this one |
+| `IMG0003012.jpg` | 0.8147 | fracture | **healthy** | **a confident false alarm**; show this one |
 | `IMG0002617.jpg` | 0.0018 | no fracture | **fractured** | **a confident miss**, one of only 2 in 608 |
 
 The last two are the honest part of the demo. The fifth is the failure mode the model has most
@@ -77,7 +77,7 @@ rather than the verdict.
 | `IMG0002363.jpg` | 0.5149 | 1 | 0.595 | 0.849 |
 
 `IMG0002363` is 2304×2880, so it survives a projector; the others are 373×454. Images that draw
-several boxes were left out of this list, a cluster reads as uncertainty.
+several boxes were left out of this list, because a cluster reads as uncertainty.
 
 Worth knowing before the demo: of the 54 fractured hand radiographs in the test split without
 hardware, **20 get no box at all**, including ones the classifier is sure about (`IMG0001739`
