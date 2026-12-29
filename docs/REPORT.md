@@ -335,8 +335,13 @@ answer actually deployed for this.
    gets a probability. The only guard is a colour check, which catches colour photographs and
    nothing else.
 7. **One dataset, from three hospitals in one country.** Everything above is measured inside that.
-8. **DICOM support is deliberately basic**: single-frame greyscale only.
-9. **The test split was read more than once** in two phases (sections 5 and 7), with no choice
+8. **The percentages hold only where about 18% of X-rays show a fracture**, as in FracAtlas. The
+   calibration, the "no fracture" result and the precision all shift with that share.
+9. **The model may partly be recognising metal.** 70 of the 72 training X-rays with metal hardware are
+   fractures, and so are all 10 in validation and all 17 in test, so this dataset cannot show how the
+   model treats metal without a fracture.
+10. **DICOM support is deliberately basic**: single-frame greyscale only.
+11. **The test split was read more than once** in two phases (sections 5 and 7), with no choice
    made on it at any time.
 
 ## 13. Future work

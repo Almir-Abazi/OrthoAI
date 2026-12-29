@@ -136,7 +136,10 @@ never changes the verdict, which comes from the first model alone.
    only check catches colour photos.
 5. **The review range's "70% precision" is measured on the data it was chosen on.** Tested
    properly it is 0.68.
-6. **DICOM support is basic**: single-frame greyscale only.
+6. **The percentages hold only where about 18% of X-rays show a fracture**, as in FracAtlas. Where
+   fractures are rarer or more common, the calibration and the share of right answers change.
+7. **It may partly recognise metal.** 70 of the 72 training X-rays with metal in them are fractures.
+8. **DICOM support is basic**: single-frame greyscale only.
 
 ## Roadmap (not built)
 
