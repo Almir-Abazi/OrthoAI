@@ -53,6 +53,7 @@ def main() -> int:
                          "hits the annotated box and the classifier is confident")
     args = ap.parse_args()
 
+    args.run, args.data, args.out = args.run.resolve(), args.data.resolve(), args.out.resolve()
     weights = args.run / "weights" / "best.pt"
     if not weights.exists():
         print(f"no weights at {weights}")
@@ -111,7 +112,7 @@ def main() -> int:
     }
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(report, indent=2), encoding="utf-8")
-    print(f"\nwritten: {args.out.relative_to(ROOT)}")
+    print(f"\nwritten: {args.out}")
 
     if args.intro:
         intro(model, args, conf)

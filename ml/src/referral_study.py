@@ -311,7 +311,7 @@ def main() -> int:
 
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(report, indent=2), encoding="utf-8")
-    print(f"\nwritten: {args.out.relative_to(ROOT)}")
+    print(f"\nwritten: {args.out}")
     return 0
 
 
