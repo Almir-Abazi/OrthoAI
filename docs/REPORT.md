@@ -23,7 +23,7 @@ bounding boxes. Split 70/15/15 stratified on class and body part: train 2,858, v
 
 **The split is image-level, not patient-level, and this is a real limitation.** FracAtlas
 ships no patient identifiers, so there is no way to guarantee that two radiographs of the same
-patient landed in different splits, and a dataset of 4,083 images from one hospital almost
+patient landed in different splits, and a dataset of 4,083 images from three hospitals almost
 certainly contains repeat patients. What the split does guarantee is that byte-identical
 images never straddle train and test: 12 such duplicate groups (27 images) were found by hash
 and kept together. **So the reported test AUC of 0.9215 may be slightly optimistic**, by an
@@ -299,8 +299,7 @@ answer actually deployed for this.
 6. **Nothing in the system knows what a bone looks like.** A grayscale photograph of anything
    gets a probability. The only guard is a colour check, which catches colour photographs and
    nothing else.
-7. **One dataset, one hospital, one set of acquisition settings.** Everything above is measured
-   inside that.
+7. **One dataset, from three hospitals in one country.** Everything above is measured inside that.
 8. **DICOM support is deliberately basic**: single-frame greyscale only.
 9. **The test split was read more than once** in two phases (sections 5 and 7), with no choice
    made on it either time.
