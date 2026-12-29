@@ -20,6 +20,10 @@ data/*
 data/splits/*
 !data/splits/*.csv
 !data/splits/*.json
+!data/splits_grouped/
+data/splits_grouped/*
+!data/splits_grouped/*.csv
+!data/splits_grouped/*.json
 datasets/
 *.dcm
 backend/uploads/

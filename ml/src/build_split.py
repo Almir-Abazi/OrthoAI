@@ -42,6 +42,26 @@ def group_identical(root: Path, records: list[dict]) -> dict[str, str]:
     return group_of
 
 
+def group_neighbours(records: list[dict], group_of: dict[str, str]) -> dict[str, str]:
+    parent = {gid: gid for gid in group_of.values()}
+
+    def find(gid: str) -> str:
+        while parent[gid] != gid:
+            parent[gid] = parent[parent[gid]]
+            gid = parent[gid]
+        return gid
+
+    by_number = {int(Path(r["image_id"]).stem.removeprefix("IMG")): r for r in records}
+    for number, r in by_number.items():
+        after = by_number.get(number + 1)
+        if after and after["body_part"] == r["body_part"]:
+            a, b = sorted((find(group_of[r["image_id"]]), find(group_of[after["image_id"]])))
+            parent[b] = a
+    merged = {image_id: find(gid) for image_id, gid in group_of.items()}
+    print(f"  {len(set(merged.values()))} groups after joining consecutive image numbers")
+    return merged
+
+
 def stratified_split(groups: dict[str, list[dict]], ratios: tuple[float, float, float],
                      seed: int) -> dict[str, list[str]]:
     rng = random.Random(seed)
@@ -69,6 +89,9 @@ def main() -> int:
     ap.add_argument("--out", default=Path("data/splits"), type=Path)
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--ratios", default="0.70,0.15,0.15")
+    ap.add_argument("--group-neighbours", action="store_true",
+                    help="also keep consecutive image numbers of the same body part in one split; "
+                         "off by default, because the published models used the split without it")
     args = ap.parse_args()
 
     root: Path = args.root
@@ -85,6 +108,8 @@ def main() -> int:
 
     print("Hashing images to catch exact duplicates...")
     group_of = group_identical(root, records)
+    if args.group_neighbours:
+        group_of = group_neighbours(records, group_of)
     for r in records:
         r["group_id"] = group_of[r["image_id"]]
 
@@ -96,6 +121,8 @@ def main() -> int:
 
     args.out.mkdir(parents=True, exist_ok=True)
     summary = {"seed": args.seed, "ratios": list(ratios), "splits": {}}
+    if args.group_neighbours:
+        summary["group_neighbours"] = True
     seen_ids: dict[str, str] = {}
 
     for name in ("train", "val", "test"):
