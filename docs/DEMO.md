@@ -92,12 +92,16 @@ put FracAtlas in `data/raw/FracAtlas/` ([DATASET.md](DATASET.md)) and the traine
 `ml/models/`, then run this from the repository root:
 
 ```powershell
-.venv\Scripts\python frontend/scripts/make_intro_images.py
+foreach ($id in "IMG0002181", "IMG0002363") {
+  .venv\Scripts\yolo predict model=ml/models/yolo/yolo11n-640/weights/best.pt source="data/raw/FracAtlas/images/Fractured/$id.jpg" imgsz=640 conf=0.364 device=cpu save_txt=True save_conf=True project="$PWD/outputs" name=intro exist_ok=True
+}
+.venv\Scripts\python frontend/scripts/make_intro_images.py --detection outputs/intro/labels/IMG0002181.txt --hero-detection outputs/intro/labels/IMG0002363.txt
 docker compose up -d --build web
 ```
 
-It uses only test images, runs the real models on them and writes the files to
-`frontend/src/assets/intro/`, which is git-ignored.
+The first command writes the detector's own boxes to `outputs/intro/labels/`. The script then runs
+the classifier on test images and writes the pictures to `frontend/src/assets/intro/`, which is
+git-ignored. It refuses any image that is not in the test split.
 
 ## Before the demo
 
