@@ -46,7 +46,8 @@ than `localhost:8080`.
 
 ## Suggested demo images
 
-All from the **test** split, so the model has never trained on them. Copied to `outputs/demo/`,
+All from the **test** split, so the model has never trained on these images. For some of them another
+view of the same body part is in training ([REPORT.md](REPORT.md), section 2). Copied to `outputs/demo/`,
 which is git-ignored: **no radiograph is committed to this repository.** The probabilities are
 what the running API actually returns; the page rounds them and shows the extremes as `>99%`
 and `<1%`.
