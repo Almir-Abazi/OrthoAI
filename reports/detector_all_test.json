@@ -1,0 +1,25 @@
+{
+  "weights": "ml/models/yolo/yolo11n-640/weights/best.pt",
+  "conf": 0.364,
+  "iou_for_a_right_box": 0.5,
+  "fractured": {
+    "images": 106,
+    "images_with_a_box": 67,
+    "boxes": 85,
+    "boxes_right": 59,
+    "marked_fractures": 133
+  },
+  "healthy": {
+    "images": 502,
+    "images_with_a_box": 38,
+    "boxes": 39,
+    "boxes_right": 0,
+    "marked_fractures": 0
+  },
+  "all": {
+    "images": 608,
+    "boxes": 124,
+    "boxes_right": 59,
+    "share_right": 0.4758
+  }
+}

@@ -115,11 +115,15 @@ images with 133 marked fractures:
 | | value | in plain words |
 |---|---|---|
 | Recall | 0.4511 | it found **60 of the 133 fractures** |
-| Precision | 0.6541 | about 65% of the boxes it drew were on a real fracture |
+| Precision | 0.6541 | about 65% of the boxes it drew **on these images** were on a real fracture |
 | mAP50 | 0.4922 | overall box quality, counting a box as correct when it overlaps the real one by at least half |
 | mAP50-95 | 0.1966 | the same, but demanding much tighter overlap |
 
-It finds fewer than half of them, and is still the only part that locates anything. Its box
+Those 106 images all have a fracture. On all 608 test images, run the way the app runs it, **38 of
+the 502 healthy ones (8%) also get a box**, and only 59 of all 124 boxes (48%) are on a real fracture.
+So a box alone is about as likely to be wrong as right.
+
+It finds fewer than half of the fractures, and is still the only part that locates anything. Its box
 never changes the verdict, which comes from the first model alone.
 
 ## Limitations

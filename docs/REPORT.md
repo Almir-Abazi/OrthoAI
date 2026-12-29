@@ -220,11 +220,25 @@ selection and the model were fixed in code beforehand and none was changed after
 script now has a `--no-test` flag so a debugging run cannot reach the test split.
 
 In plain terms: **when a fracture is there the box lands on it about 45% of the time, and about
-two thirds of the boxes drawn are real.** A working detector and a weak one, but the first
+two thirds of the boxes drawn on those images are real.** A working detector and a weak one, but the first
 thing in this project that localises at all. The two localisation numbers are not the same
 measurement and are not presented as one (mAP averages precision over IoU thresholds, Grad-CAM's
 0.029 is a mean IoU), but the gap between "finds half of them, in the right place" and "worse
 than a fixed centre box" is not a measurement artefact.
+
+**On healthy images too.** The table covers only X-rays with a fracture. `ml/src/detector_check.py`
+runs the detector on all 608 test images at the same threshold, 0.364, the way the app runs it, and
+counts a box as right when it overlaps an annotated one by at least half:
+
+| | images | images with a box | boxes | boxes right |
+|---|---|---|---|---|
+| fractured | 106 | 67 | 85 | 59 (69%) |
+| healthy | 502 | **38 (7.6%)** | 39 | 0 |
+| all | 608 | 105 | 124 | **59 (48%)** |
+
+The 69% differs a little from the 0.6541 above because Ultralytics' own evaluation prepares the images
+in batches and reads precision off a smoothed curve. Raw counts: `reports/detector_all_test.json`. This
+is one more read of the test split; no setting was chosen from it.
 
 The detector's confidence is **not** calibrated, is not comparable to the classifier's
 probability, and never affects the verdict. The page shows the box as an indication only.
@@ -323,7 +337,7 @@ answer actually deployed for this.
 7. **One dataset, from three hospitals in one country.** Everything above is measured inside that.
 8. **DICOM support is deliberately basic**: single-frame greyscale only.
 9. **The test split was read more than once** in two phases (sections 5 and 7), with no choice
-   made on it either time.
+   made on it at any time.
 
 ## 13. Future work
 
@@ -356,6 +370,7 @@ python -m venv .venv
 .venv\Scripts\python ml/src/build_yolo_dataset.py --out data/yolo --verify
 .venv\Scripts\python ml/src/train_yolo.py --epochs 100 --imgsz 640
 .venv\Scripts\python ml/src/eval_yolo.py --run ml/models/yolo/yolo11n-640
+.venv\Scripts\python ml/src/detector_check.py
 .venv\Scripts\python ml/src/referral_study.py --features && .venv\Scripts\python ml/src/referral_study.py
 ```
 
@@ -376,7 +391,8 @@ five times the CPU epoch for no extra box to learn from, and a pull towards pred
 nothing, which scores well on background and badly on mAP. 10% is Ultralytics' own guidance.
 Train and val get background; **test does not**, so test mAP answers one question cleanly (when
 a fracture is there, is it found and where), while how often the detector invents one is better
-measured on all 502 healthy test images than on the 10 a proportional share would have included.
+measured on all 502 healthy test images (section 7) than on the 10 a proportional share would have
+included.
 
 **Why 640 pixels.** Over all 924 boxes the median covers 0.40% of the image area and 84% cover
 under 1%; the 10th percentile is 0.15%. A median box is about 6% of the image width, so at

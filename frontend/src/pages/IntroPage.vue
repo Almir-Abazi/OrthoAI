@@ -99,12 +99,12 @@ onBeforeUnmount(() => observer?.disconnect())
             The box marks the place where the detection model (YOLO) sees a fracture. The number is its confidence.
           </p>
           <p v-if="detection && detectionPicture" class="muted">
-            This is a good example. On the test X-rays it finds {{ YOLO.found }}% of the marked fractures, and
+            This is a good example. On test X-rays with a fracture it finds {{ YOLO.found }}% of the marked fractures, and
             {{ YOLO.right }}% of its boxes are right.
           </p>
           <p v-else class="muted">
-            On the test X-rays it finds {{ YOLO.found }}% of the marked fractures, and {{ YOLO.right }}% of its boxes are
-            right.
+            On test X-rays with a fracture it finds {{ YOLO.found }}% of the marked fractures, and {{ YOLO.right }}% of its
+            boxes are right.
           </p>
         </div>
         <figure v-if="detection && detectionPicture" class="single" :style="{ '--ratio': detection.ratio }">
