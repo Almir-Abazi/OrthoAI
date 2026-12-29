@@ -102,8 +102,9 @@ onBeforeUnmount(() => observer?.disconnect())
             This is a good example. On the test X-rays it finds {{ YOLO.found }}% of the marked fractures, and
             {{ YOLO.right }}% of its boxes are right.
           </p>
-          <p v-else class="lead">
-            A second model (YOLO) is learning to draw a box around the place where it sees a fracture.
+          <p v-else class="muted">
+            On the test X-rays it finds {{ YOLO.found }}% of the marked fractures, and {{ YOLO.right }}% of its boxes are
+            right.
           </p>
         </div>
         <figure v-if="detection && detectionPicture" class="single" :style="{ '--ratio': detection.ratio }">
@@ -114,8 +115,8 @@ onBeforeUnmount(() => observer?.disconnect())
           <figcaption>Real model output on a test X-ray.</figcaption>
         </figure>
         <div v-else class="pending">
-          <p class="pending-title">In training</p>
-          <p>A real result will be shown here when the model is ready.</p>
+          <p class="pending-title">Example not included</p>
+          <p>The detector is trained and works. Try it with an X-ray to see its box.</p>
         </div>
       </section>
 

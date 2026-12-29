@@ -84,6 +84,21 @@ hardware, **20 get no box at all**, including ones the classifier is sure about 
 scores 0.9448 and the detector draws nothing). The page says a box is an indication and its
 absence does not rule out a fracture, which is the honest framing.
 
+## The example pictures on the home page
+
+The home page shows a hand X-ray, a heatmap and a detector box. These are FracAtlas radiographs, so
+they are not in the repository, and a fresh clone shows short notes in their place. To create them,
+put FracAtlas in `data/raw/FracAtlas/` ([DATASET.md](DATASET.md)) and the trained models in
+`ml/models/`, then run this from the repository root:
+
+```powershell
+.venv\Scripts\python frontend/scripts/make_intro_images.py
+docker compose up -d --build web
+```
+
+It uses only test images, runs the real models on them and writes the files to
+`frontend/src/assets/intro/`, which is git-ignored.
+
 ## Before the demo
 
 - Clear the test rows from the history (there is no delete endpoint; `data/` holds a backup).
