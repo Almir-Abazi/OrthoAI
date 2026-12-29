@@ -3,7 +3,7 @@ import { onBeforeUnmount, onMounted, ref } from 'vue'
 
 import DetectionBoxes from '../components/DetectionBoxes.vue'
 import HeroScene from '../components/HeroScene.vue'
-import { DISCLAIMER } from '../format.js'
+import SiteFooter from '../components/SiteFooter.vue'
 
 const files = import.meta.glob('../assets/intro/*.{jpg,webp}', { eager: true, query: '?url', import: 'default' })
 const picture = (name) => files[`../assets/intro/${name}.jpg`]
@@ -181,17 +181,7 @@ onBeforeUnmount(() => observer?.disconnect())
       </section>
     </main>
 
-    <footer class="foot">
-      <div class="wrap">
-        <p>{{ DISCLAIMER }}</p>
-        <p>
-          X-rays from <a href="https://doi.org/10.6084/m9.figshare.22363012">FracAtlas</a> by Abedeen et al.,
-          <a href="https://www.nature.com/articles/s41597-023-02432-4">Scientific Data, 2023</a>, under
-          <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Resized and cropped; the heatmap was
-          added by OrthoAI.
-        </p>
-      </div>
-    </footer>
+    <SiteFooter />
   </div>
 </template>
 
@@ -410,17 +400,6 @@ figcaption {
   gap: var(--space-lg);
   justify-items: start;
   padding-block: calc(var(--space-xl) * 2);
-}
-.foot {
-  padding-block: var(--space-lg);
-  border-top: 1px solid var(--color-border);
-  color: var(--color-muted);
-}
-.foot p {
-  max-width: 75ch;
-}
-.foot p + p {
-  margin-top: var(--space-xs);
 }
 @media (max-width: 60rem) {
   .wrap {
