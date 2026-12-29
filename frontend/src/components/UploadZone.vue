@@ -34,6 +34,7 @@ function onPick(event) {
     />
     <span class="btn btn-primary big">Choose an X-ray</span>
     <span class="hint">or drop the image here</span>
+    <span class="muted">Only hands, legs, hips and shoulders: the model learned nothing else.</span>
     <span class="muted">JPG, PNG or DICOM, up to 10 MB</span>
     <span class="muted">DICOM headers (patient name, ID) are not stored: only the image is kept.</span>
   </label>

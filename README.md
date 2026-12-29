@@ -6,6 +6,9 @@ When it is not sure enough, it says so and asks for a doctor instead of guessing
 > **Disclaimer.** This is a student research prototype. Its output is **not a medical
 > diagnosis** and must be checked by a qualified health professional.
 
+The model learned only **hands, legs, hips and shoulders**. An X-ray of any other body part, such as
+the chest, spine or skull, still gets an answer, and that answer means nothing.
+
 ## What you get back
 
 - **A verdict and a probability**, *calibrated*: adjusted afterwards so "80%" really happens
