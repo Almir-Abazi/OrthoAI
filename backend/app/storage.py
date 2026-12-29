@@ -6,7 +6,7 @@ import uuid
 from dataclasses import dataclass
 from pathlib import Path
 
-from PIL import Image, UnidentifiedImageError
+from PIL import Image, ImageOps, UnidentifiedImageError
 
 from image_io import to_rgb8
 from . import config
@@ -68,6 +68,14 @@ def read_limited(stream, limit: int = config.MAX_UPLOAD_BYTES, chunk: int = 1 <<
     return buf.getvalue()
 
 
+def upright(image: Image.Image) -> Image.Image:
+    image.load()
+    try:
+        return ImageOps.exif_transpose(image)
+    except Exception:
+        return image
+
+
 def decode_image(data: bytes) -> tuple[Image.Image, str, int, int]:
     try:
         with Image.open(io.BytesIO(data)) as probe:
@@ -95,8 +103,9 @@ def decode_image(data: bytes) -> tuple[Image.Image, str, int, int]:
 
     try:
         with Image.open(io.BytesIO(data)) as im:
-            image = to_rgb8(im)
-            width, height = im.size
+            turned = upright(im)
+            image = to_rgb8(turned)
+            width, height = turned.size
     except (UnidentifiedImageError, OSError, ValueError) as exc:
         raise UploadRejected(
             "The file could not be decoded, although its header looked valid."

@@ -173,6 +173,40 @@ def main() -> int:
         check("a JPEG cut past saving is a 400, not a 500", r.status_code == 400,
               r.text[:110])
 
+        print("\n-- photos that carry a rotation tag --")
+        _scene = _npj.zeros((60, 100), dtype="uint8")
+        _scene[:, :50] = 200
+        _upright = _PILImage.fromarray(_scene, mode="L")
+        _exif = _PILImage.Exif()
+        _exif[0x0112] = 6
+        _rb = io.BytesIO()
+        _upright.transpose(_PILImage.Transpose.ROTATE_90).save(
+            _rb, format="JPEG", quality=95, exif=_exif)
+        r = client.post("/upload", files={"file": ("phone.jpg", _rb.getvalue(), "image/jpeg")})
+        check("a photo with a rotation tag is accepted", r.status_code == 200, r.text[:110])
+        if r.status_code == 200:
+            check("its stored size is the upright one",
+                  (r.json()["image_width"], r.json()["image_height"]) == (100, 60),
+                  f"{r.json()['image_width']}x{r.json()['image_height']}")
+        _turned = _npj.asarray(storage.decode_image(_rb.getvalue())[0].convert("L"), dtype="float32")
+        check("the model sees it upright",
+              _turned.shape == _scene.shape and float(abs(_turned - _scene).mean()) < 5,
+              str(_turned.shape))
+        from app import routes as _routes
+        _seen = {}
+
+        def _spy(image):
+            _seen["size"] = image.size
+            raise _routes.ModelUnavailable("test")
+
+        _real, _routes.service.analyze = _routes.service.analyze, _spy
+        try:
+            client.post("/analyze", json={"upload_id": r.json()["id"]})
+        finally:
+            _routes.service.analyze = _real
+        check("/analyze turns the stored file upright too", _seen.get("size") == (100, 60),
+              str(_seen.get("size")))
+
         import struct as _struct
         import zlib as _zlib
 

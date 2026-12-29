@@ -169,7 +169,7 @@ def analyze(body: AnalyzeIn, session: Session = Depends(get_session)) -> Analysi
     from PIL import Image
 
     with Image.open(path) as im:
-        image = to_rgb8(im)
+        image = to_rgb8(storage.upright(im))
 
     detected = detector.available
     boxes, detect_ms = [], 0
