@@ -23,14 +23,25 @@ browser (Vue) → FastAPI → DenseNet121 → probability → verdict or "needs 
 
 ## Run it
 
+You need Docker. The first build needs an internet connection; after that the app runs offline.
+
+1. Clone this repository and open a terminal in its folder.
+2. Download `orthoai-models-v1.0.zip` (31 MB) from
+   [Releases](https://github.com/Almir-Abazi/OrthoAI/releases/tag/v1.0) into the same folder. It
+   holds the two trained models. Unpack it there, so the files land in `ml/models/`:
+
+```powershell
+Expand-Archive orthoai-models-v1.0.zip -DestinationPath . -Force
+```
+
+3. Set a password and start the app:
+
 ```powershell
 cp .env.example .env        # then set POSTGRES_PASSWORD
 docker compose up -d        # page on http://localhost:8080
 ```
 
-Needs Docker; no internet connection required. The trained model files are not in this
-repository (too large). Put them in `ml/models/`, or run without them and the app starts and
-reports the model as missing instead of crashing.
+Without the models the app still starts, but it reports the model as missing.
 
 More: [docs/DEMO.md](docs/DEMO.md) (demo steps, no-Docker version, which images to show) ·
 [docs/API.md](docs/API.md) (endpoints, upload, DICOM) · [docs/REPORT.md](docs/REPORT.md) (how it
@@ -114,6 +125,7 @@ Download FracAtlas ([docs/DATASET.md](docs/DATASET.md)), then run the commands i
 
 - **Code: AGPL-3.0** (`LICENSE`), because it uses `ultralytics`, which is AGPL-3.0.
 - **FracAtlas: CC BY 4.0**, not included here. Download it yourself.
+- **Trained models: AGPL-3.0**, in [Releases](https://github.com/Almir-Abazi/OrthoAI/releases), not in the code.
 - **Nothing sensitive is committed**: no X-ray images, no model files, no database. Only
   `data/splits/*.csv`, with filenames and labels, is included.
 - **DICOM files are never stored**, only the converted image, so patient names in the file
